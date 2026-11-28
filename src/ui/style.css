@@ -148,6 +148,14 @@ blockquote { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--g
 .tb-prog { display: block; width: 160px; height: 3px; background: var(--rule); }
 .tb-prog i { display: block; height: 100%; width: 0; background: var(--accent); }
 .tb-right { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
+/* v0.23.0: keep the toolbar on one row — the top-level music pill duplicates the ⋯ menu entry, so it yields first on
+   narrower screens; pill labels never break mid-word */
+.tb-right .pill { white-space: nowrap; }
+@media (max-width: 1440px) { .tb-right > .music-t { display: none; } }
+@media (min-width: 1024px) {
+  .tb-right { flex-wrap: nowrap; flex-shrink: 0; }   /* the left block (name, calendar) shrinks instead of pushing ⋯ to row 2 */
+  .tb-left { flex: 1 1 auto; } .tb-who { flex-shrink: 0; } .tb-meta { flex: 0 1 auto; } .tb-prog { width: 100%; max-width: 160px; }
+}
 .pill { min-height: 32px; padding: 4px 10px; font-size: 13px; border-color: var(--rule); }
 .tb-speeds { display: inline-flex; gap: 4px; }
 .tb-cur { display: none; }
