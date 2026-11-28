@@ -33,6 +33,7 @@ import { birthShares, allShares, sharePct } from './logic/odds.ts';
 import { ERA_CHOICES, resolveEra, oddsRange, type EraChoice } from './logic/era.ts';
 import { rollIntervals, rollSequence } from './logic/roll.ts';
 import { registryNo, folioLines } from './logic/cert.ts';
+import { occInSentence } from './logic/occ-text.ts'; // v0.22.1
 import { SPEEDS, SKIP_SPEED, speedForKey, autoCountdownSec, TRAGIC_EVENTS, logMore, DEFAULT_PACE_MIN, bornBy, revealStepMs, type Speed } from './logic/play.ts';
 import { portraitSvg } from './logic/portrait.ts';
 import { factFor } from './logic/facts.ts';
@@ -652,7 +653,7 @@ function renderLife(full: boolean): void {
 const BIG = new Set(['first_paycheck', 'graduated', 'retire', 'promotion', 'ch_marry_marry', 'ch_child_have', 'wedding', 'windfall']);
 const kindOf = (id: string) => (id.startsWith('ch_') ? 'decision' : TRAGIC_EVENTS.has(id) || /illness|loss|default|foreclos|margin/.test(id) ? 'bad' : BIG.has(id) ? 'big' : id.startsWith('fl_') ? 'note' : 'good');
 function evLine(e: { id: string; vars?: Record<string, unknown> }): string {
-  const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occN(v) : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
+  const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occInSentence(occN(v), e.id === 'oc_biz_start' ? 'kind' : 'inline') : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
   return eventText(e.id, vars as Record<string, string | number>);
 }
 function logYearsHtml(byAge: Map<number, LifeState['events']>, ages: number[], stars: boolean): string {
@@ -1216,7 +1217,7 @@ function death(withEnding = false, reopened = false, rec?: PastRecord): void {
   const diff = Math.round(d.age - e0);
   const edu = t(('edu_' + s.career.plan) as 'edu_none');
   const eduLine = s.career.plan === 'none' ? t('ds_edu_none') : t('ds_edu', { edu: en ? enEdu(s.career.plan, edu) : edu });
-  const track = s.career.occ && occById(s.career.occ) ? occN(s.career.occ) : s.career.trackSet ? t(('track_' + s.career.track) as 'track_private') : '';
+  const track = s.career.occ && occById(s.career.occ) ? occInSentence(occN(s.career.occ), 'inline') : s.career.trackSet ? t(('track_' + s.career.track) as 'track_private') : '';
   const story = t('deathStory', { name: pn(s.name.full), year: s.born.year, country: en ? enCountry(country) : country, age: d.age,
     edu: adult ? eduLine : '', work: adult && track ? t('ds_work', { track }) : '',
     family: s.family.spouse ? (s.family.children.length ? t('ds_family_kids', { spouse: pn(s.family.spouse.name), n: s.family.children.length }) : t('ds_family_spouse', { spouse: pn(s.family.spouse.name) })) : '' });
