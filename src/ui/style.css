@@ -423,3 +423,16 @@ dialog.spend details { margin-top: 10px; } dialog.spend summary { cursor: pointe
 .stone .epitaph { font-size: 16px; min-height: 1.6em; overflow-wrap: anywhere; }
 .stone .ep-input { width: 100%; }
 .stone .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* Rental ledger and annual planning */
+.expansion-sheet { width: min(42rem, calc(100% - 1.5rem)); max-height: min(88vh, 52rem); overflow: auto; }
+.expansion-body { display: grid; gap: .75rem; }
+.expansion-body > p, .rental-unit > h3 { margin: 0; }
+.expansion-body .card-lite, #auto-proposals .card-lite { padding: .85rem; }
+.expansion-body select { max-width: 100%; }
+.expansion-settings { display: grid; gap: .6rem; }
+.expansion-settings label { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
+.expansion-settings label:has(select) { justify-content: space-between; }
+.expansion-sheet .row, #auto-proposals .row { gap: .5rem; flex-wrap: wrap; }
+.expansion-sheet .facts dd, #auto-proposals .facts dd { min-width: 0; overflow-wrap: anywhere; }
+.expansion-fork-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .6rem; }

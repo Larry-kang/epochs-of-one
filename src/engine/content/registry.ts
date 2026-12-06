@@ -174,6 +174,7 @@ export const OCC_EVENT_IDS = [...OCC_EV.keys()].map((k) => 'oc_' + k);
 export const ENGINE_EVENT_IDS = [...OCC_EVENT_IDS, ...CS_EVENT_IDS, ...INST_EVENT_IDS, 'oc_enter', 'oc_switch', 'oc_map', 'oc_biz_start', 'oc_biz_fail', 'oc_biz_exit', 'oc_rare', 'oc_illicit_refuse', 'oc_illicit_join', 'oc_illicit_leave', 'oc_arrest', 'oc_release', 'oc_back','marginCall', 'forcedSale', 'levClosed', 'retire', 'mortgagePaid', 'paymentMissed', 'foreclosure', 'loanPaid', 'loanDefault', 'loanRateUp',
   'study_start', 'graduated', 'part_time',
   // batch 2 P14 auto-routines (spend.ts ROUTINES)
-  'rt_giftParents', 'rt_tripHome', 'rt_donateSmall', 'rt_gym', 'rt_checkup', 'rt_allowance', 'rt_dining', 'rt_onlineCourse',
+  'rentalPaymentMissed', 'rentalForeclosure', 'autoJobSearch', 'autoJobAccepted', 'autoJobDeclined', 'autoRentalAccepted', 'autoRentalDeclined', 'autoRentalSkipped',
+  'rt_familyDinner', 'rt_familyAtHome', 'rt_coachCourse', 'rt_parkWalk', 'rt_certificate', 'rt_giftParents', 'rt_tripHome', 'rt_donateSmall', 'rt_gym', 'rt_checkup', 'rt_allowance', 'rt_dining', 'rt_onlineCourse',
   // v0.8.0 focus
   'fc_switch', 'fc_auto', 'job_change'] as const;

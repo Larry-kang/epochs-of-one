@@ -2,6 +2,7 @@ import type { Iso3, Sex } from '../data/types.ts';
 import type { CreditState, PersonalLoan, Portfolio } from '../finance/types.ts';
 import type { Edu } from '../economy/household.ts';
 import type { PersonName } from '../content/names.ts';
+import type { RentalManagement, RentalProperty, RentalTerm } from '../finance/rentals.ts';
 
 export interface Stats { health: number; happy: number; smart: number; social: number }
 export interface YearRow {
@@ -9,6 +10,7 @@ export interface YearRow {
   unemployed: boolean; inLabor: boolean; inflation: number; est: string[]; stats: Stats; eventIds: string[];
   /** P0: taxes paid, rent paid, student (part-time) flag */
   tax: number; rent: number; studying: boolean;
+  rentalIncome?: number; rentalCost?: number; rentalCashflow?: number; rentalEquity?: number;
 }
 export interface LifeEvent { age: number; id: string; vars?: Record<string, number | string> }
 export type Phase = 'setup' | 'birth' | 'life' | 'dead';
@@ -17,6 +19,10 @@ import type { PriceAsset } from '../finance/returns.ts';
 export type Action = { t: 'speed'; speed: number } | { t: 'pause'; paused: boolean }
   | { t: 'alloc'; age: number; target: Partial<Record<InvestAsset, number>>; levBase?: PriceAsset; levK?: number }
   | { t: 'buyHouse'; age: number; term?: number } | { t: 'sellHouse'; age: number }
+  | { t: 'buyRental'; age: number; term: RentalTerm; management: RentalManagement }
+  | { t: 'sellRental'; age: number; id: string }
+  | { t: 'manageRental'; age: number; id: string; management: RentalManagement }
+  | { t: 'autoDecision'; age: number; id: 'job' | 'rental'; accept: boolean }
   | { t: 'loan'; age: number; amount: number; term: number; purpose: 'invest' | 'cash' | 'bridge' }
   | { t: 'annuity'; age: number; amount: number }
   | { t: 'choice'; age: number; id: string; opt: string }
@@ -34,6 +40,10 @@ export interface Career {
   workStart?: number; trackSet?: boolean; /** C0 occupation system */ occ?: string; rung?: number; occPrev?: string; occLegit?: string; bizAge?: number; prisonUntil?: number; penalty?: number; careUntil?: number; careCostUntil?: number; promotions: number;
 }
 
+export type AutoProposal =
+  | { id: 'job'; kind: 'job'; age: number; title: string; wage: number; currentWage: number; improve: number; multiplier: number; quality: number; occ?: string; improvedConditions?: boolean }
+  | { id: 'rental'; kind: 'rental'; age: number; term: RentalTerm; management: RentalManagement; price: number; down: number; cashflow: number; stressCashflow: number };
+
 export interface LifeState {
   v: 3; id: string; seed: string; engineVersion: string; dataVersion: string;
   mode: 'normal' | 'advanced'; sandbox: { on: boolean; reasons: string[] }; replayOf?: string;
@@ -44,6 +54,8 @@ export interface LifeState {
   name: PersonName; family: Family; career: Career;
   econ: { cash: number; incomeReal: number; pct: number; employed: boolean; earnSum: number; earnN: number; annuity: number; retired: boolean };
   house?: House;
+  rentals?: RentalProperty[];
+  autoProposals?: AutoProposal[];
   portfolio: Portfolio; credit: CreditState; loans: PersonalLoan[];
   flags: Record<string, number | boolean | string>;
   actions: Action[]; years: YearRow[]; events: LifeEvent[];

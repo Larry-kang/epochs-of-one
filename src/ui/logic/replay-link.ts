@@ -61,6 +61,13 @@ function valid(o: unknown): o is ReplayPayload {
   if (o.x !== undefined && (!isObj(o.x) || !Object.keys(o.x).every((k) => (XKEYS as readonly string[]).includes(k)))) return false;
   return Object.keys(o).every((k) => ['v', 'seed', 'era', 'pace', 'actions', 'x'].includes(k));
 }
+// v0.24 only adds opt-in actions and keeps the v0.23 legacy engine path. Do not
+// send a recording with new actions to clients that know only the old schema.
+const V23_ACTIONS = new Set(['alloc', 'rebalance', 'buyHouse', 'sellHouse', 'loan', 'annuity', 'choice', 'focus', 'buy', 'sell', 'life']);
+const V24_LIFE_KEYS = new Set(['autoPlan', 'autoInvest', 'autoCareer', 'autoLifestyle', 'autoRental', 'autoApprovalBuy', 'autoApprovalJob', 'autoInvestManual']);
+const compatibleV23 = (p: ReplayPayload, curV: string) => curV === '0.24.0' && p.v === '0.23.0'
+  && p.actions.every((a) => V23_ACTIONS.has(a.t) && (a.t !== 'life' || !V24_LIFE_KEYS.has(a.key)));
+
 export async function readHash(hash: string, curV: string): Promise<ReadResult> {
   try {
     if (!hash.startsWith('#r=')) return { ok: false, reason: 'bad' };
@@ -70,7 +77,7 @@ export async function readHash(hash: string, curV: string): Promise<ReadResult> 
     if (!raw) return { ok: false, reason: 'bad' };
     const o = JSON.parse(new TextDecoder().decode(raw)) as unknown;
     if (!valid(o)) return { ok: false, reason: 'bad' };
-    if (o.v !== curV) return { ok: false, reason: 'version', v: o.v };
+    if (o.v !== curV && !compatibleV23(o, curV)) return { ok: false, reason: 'version', v: o.v };
     return { ok: true, p: o };
   } catch { return { ok: false, reason: 'bad' }; }
 }

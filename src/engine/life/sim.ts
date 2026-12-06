@@ -1,5 +1,5 @@
 import { healthHazard, focusStage, activeAlloc, autoAlloc, mapToStage, focusEffects, allocKey, type FocusFx } from './focus.ts';
-import { buy, sell, autoHabits, bondAdd, LIFESTYLE, lifestyleAt, lifestyleYear, routineOn, ROUTINES, itemById } from './spend.ts';
+import { buy, sell, autoHabits, bondAdd, LIFESTYLE, lifestyleAt, lifestyleYear, routineOn, ROUTINES, itemById, itemState } from './spend.ts';
 import { cohortTfr, wppAt, type WppExtra } from './fertility.ts';
 // Life engine: newLife() + advanceYear() (pure, deterministic given seed + data).
 // Year systems run in fixed order: mortality draw → labor/income → events → finance → record.
@@ -8,7 +8,7 @@ import { seriesAt } from '../data/types.ts';
 import { annualTable, type AnnualTable, MAX_AGE } from '../demography/lifeTable.ts';
 import { sampleBirth, sampleYear, type Birth, type BirthConstraints, NO_CONSTRAINTS, type Infeasible } from '../demography/birth.ts';
 import { incomeAt, sigmaFromGini, type IncomeDist } from '../economy/income.ts';
-import { stream } from '../rng/streams.ts';
+import { rngFromString, stream } from '../rng/streams.ts';
 import { PARAMS } from '../params.ts';
 import { emptyCredit, emptyPortfolio, settleCash } from '../finance/types.ts';
 import type { HousingPension, MarketsData } from '../finance/marketData.ts';
@@ -16,7 +16,10 @@ import { available, type InvestAsset } from '../finance/access.ts';
 import { yearReturns, sigmaOf, lendingRate } from '../finance/returns.ts';
 import { marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
 import { autoInvestTarget } from '../finance/autoInvest.ts';
-import { clampStat, type Action, type House, type LifeState, type YearRow } from './state.ts';
+import { autoProfile, planAutoCareer, planAutoInvestment, planAutoLifestyle, rentalAutoGate, type AutoJobOffer, type AutoRoutineSetting } from './autoPlan.ts';
+import { RENTAL_PARAMS, RENTAL_TERMS, rentalEquity, rentalOccupancy, rentalOccupiedMonths, rentalOperation, rentalSaleNet, type RentalManagement, type RentalProperty, type RentalTerm } from '../finance/rentals.ts';
+export { RENTAL_PARAMS, RENTAL_TERMS, rentalEquity, rentalSaleNet } from '../finance/rentals.ts';
+import { clampStat, type Action, type AutoProposal, type House, type LifeState, type YearRow } from './state.ts';
 import type { PersonalLoan } from '../finance/types.ts';
 import { pmt, creditRule, annuityPayout, houseReturn, pensionFor } from '../finance/credit.ts';
 import type { EventSystem } from './events.ts';
@@ -24,7 +27,7 @@ import { phiInv } from '../math/normal.ts';
 import { EDU_PREMIUM, benefitRate, entryAge, experienceFactor, gradAge, premiumNorm, schoolingOdds, spending, taxRate } from '../economy/household.ts';
 import { makeFamily } from './family.ts';
 import { applyChoice, defaultPick, offersAt } from './choices.ts';
-import { occById, occHazard, occWageF, legacyOcc, maxRung, bizHazard, BIZ, TECH_EXIT, ILLICIT, PRISON_PENALTY, RARE_PATHS, SPACE, ENTRY_GROUPS, incomeGroup, type Biz } from './occupation.ts';
+import { entryDraw, occById, occHazard, occWageF, legacyOcc, maxRung, bizHazard, BIZ, TECH_EXIT, ILLICIT, PRISON_PENALTY, RARE_PATHS, SPACE, ENTRY_GROUPS, incomeGroup, type Biz } from './occupation.ts';
 import type { Career } from './state.ts';
 import { serviceAge, drawService, serviceFrac, csKey, L2_OPTS } from './conscription.ts';
 import { INST, instAt, instStarts, instRef, uniRetakeP, civilAttempts, CIVIL_OCC, EXAM_COUNTRIES, usUninsuredCost, jpNonRegShare, jpRegWage, JP_NONREG_WAGE, JP_NONREG_UNEMP, JP_REG_UNEMP, JP_TO_REGULAR, JP_SPLIT_GROUPS, KR_EARLY } from './institutions.ts';
@@ -161,6 +164,9 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   const eventIds: string[] = [];
   const evs = [...s.events];
   const flags = { ...s.flags };
+  const upgradedAuto = ls.autoPlan === 'on';
+  if (upgradedAuto && age >= 18 && typeof flags.autoProfileSmart !== 'number') flags.autoProfileSmart = stats.smart;
+  const profile = upgradedAuto && typeof flags.autoProfileSmart === 'number' ? autoProfile(s.seed, flags.autoProfileSmart) : undefined;
   const credit = { ...s.credit };
   const emit = (id: string, vars?: Record<string, number | string>) => { eventIds.push(id); evs.push({ age, id, vars }); };
 
@@ -242,6 +248,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       : { stable: 0.95, private: 1, startup: luck, informal: 0.7 }[career.track];
     const careF = career.careUntil !== undefined && age < career.careUntil ? 0.7 : 1;
     const wage = base * eduF * experienceFactor(age - career.workStart!) * career.mult * trackF * (career.city ? 1.15 : 1) * careF * jpWageF;
+    if (flags.autoJobHiredAge === age) unemployed = false;
     if (occ?.id === 'prison') { unemployed = true; income = 0; }
     else if (unemployed) { income = benefitRate(c, calYear) * career.lastWage; if (income > 0) est.push('benefit'); }
     else { income = wage * lag; career.lastWage = wage; }
@@ -348,7 +355,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     consumption = Math.max(0, consumption + lsy.cost * d.mean);
     for (const [k, v] of Object.entries(lsy.fx) as [keyof typeof stats, number][]) stats[k] += v;
     const auto = flags.autoSpend || ls.auto === 'on' ? autoHabits(s) : [];
-    for (const id of ROUTINES) {
+    for (const id of upgradedAuto ? [] : ROUTINES) {
       const it = itemById(id)!;
       if (!(routineOn(ls, id) || auto.includes(id)) || age < it.from || age > it.to || (it.needs.includes('parents') && !family.parentsAlive)) continue;
       const price = it.price * d.mean;
@@ -362,6 +369,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   // ---- M4 markets: positions carried from last year-end move first
   let portfolio = s.portfolio;
   let house = s.house ? { ...s.house } : undefined;
+  let rentals = s.rentals?.map((r) => ({ ...r }));
   let loans = s.loans.map((l) => ({ ...l }));
   const m = data.markets;
   const piOf = (iso: string, y: number) => seriesAt(data.country(iso).series.cpi, y).v;
@@ -383,8 +391,29 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     house.value *= 1 + hr.r;
     if (hr.est) { est.push('house'); house.est = true; }
   }
+  // Rental units are independent of the character's own housing and never waive the character's rent.
+  let rentalGross = 0, rentalCost = 0, rentalPaid = 0;
+  const hasRentals = !!rentals?.length;
+  let managedSelf = 0;
+  const foreclosedRentals = new Set<string>();
+  for (const r of rentals ?? []) {
+    const hr = data.hp ? houseReturn(data.hp, r.country, calYear, uBoot) : { r: 0, est: true };
+    r.value *= 1 + hr.r;
+    const localMean = incomeDist(data.country(r.country), Math.min(calYear, 2100)).d.mean;
+    const months = rentalOccupiedMonths(rngFromString(`${s.seed}:rental:${r.id}:${calYear}`).next(), r.management);
+    const op = rentalOperation(r.grossRent0 * localMean / r.meanIncome0, r.value, months / 12, r.management);
+    r.lastGrossRent = op.gross * frac;
+    r.lastOperatingCost = op.operatingCost * frac;
+    r.lastCashflow = op.net * frac;
+    r.lastOccupiedMonths = months;
+    rentalGross += r.lastGrossRent;
+    rentalCost += r.lastOperatingCost;
+    if (hr.est) { est.push('rental'); r.est = true; }
+    if (!dies && r.management === 'self') managedSelf += 1;
+  }
+  if (managedSelf) stats.happy -= Math.min(RENTAL_PARAMS.maxManagementStress, managedSelf);
   // ---- M5 debt service due this year (floating nominal rates; balances real)
-  const dues: { kind: 'mortgage' | 'loan'; i: number; rate: number; due: number }[] = [];
+  const dues: { kind: 'mortgage' | 'loan' | 'rental'; i: number; rate: number; due: number }[] = [];
   if (house && house.balance > 0) {
     const rate = lr.i + PARAMS.mortgageSpread.value;
     dues.push({ kind: 'mortgage', i: -1, rate, due: pmt(house.balance, rate, house.termLeft) });
@@ -398,13 +427,21 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     l.pmt = pmt(l.balance, rate, Math.max(1, l.termYears - (calYear - l.startYear)));
     dues.push({ kind: 'loan', i, rate, due: l.pmt });
   });
+  rentals?.forEach((r, i) => {
+    if (r.balance <= 0) return;
+    const rateAtProperty = rentalRate(data, r.country, calYear);
+    if (rateAtProperty.est) { est.push('lendRate'); r.est = true; }
+    dues.push({ kind: 'rental', i, rate: rateAtProperty.rate, due: pmt(r.balance, rateAtProperty.rate, r.termLeft) });
+  });
   const totalDue = dues.reduce((a, x) => a + x.due, 0);
   // written-off debt: garnish a share of income
   let garnish = 0;
   if (credit.unsecuredDebt > 0 && income > 0) { garnish = Math.min(credit.unsecuredDebt, PARAMS.garnish.value * income * frac); credit.unsecuredDebt -= garnish; }
   // a dying person's flows are pro-rated to the fraction of the year lived
-  const inc = income * frac, cons = consumption * frac, taxF = tax * frac;
-  cash = settleCash({ cash, income: inc - taxF - garnish - totalDue * frac, consumption: cons, inflation: pi * frac });
+  const inc = income * frac, taxF = tax * frac;
+  let cons = consumption * frac;
+  const settleIncome = inc - taxF - garnish - totalDue * frac;
+  cash = settleCash({ cash, income: hasRentals ? settleIncome + rentalGross - rentalCost : settleIncome, consumption: cons, inflation: pi * frac });
   // liquidity: cover a deficit by selling investments (always, even without targets)
   if (cash < 0 && investedValue(portfolio) > 0) {
     const lq = rebalanceStep({ ...portfolio, rebalance: false }, cash, () => false);
@@ -412,14 +449,20 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     for (const e of lq.events) emit(e.id, e.vars);
   }
   // ---- missed payments → late fee → default; still-negative cash after selling investments = could not pay
-  const shortfall = cash < 0 ? Math.min(-cash, totalDue * frac) / (1 + pi * frac) : 0;
-  const payShare = totalDue > 0 ? 1 - shortfall / (totalDue * frac / (1 + pi * frac)) : 1;
+  const dueCash = totalDue * frac / (1 + pi * frac);
+  // Recover only amounts that were actually deducted from this year's cash.
+  const shortfall = cash < 0 ? (hasRentals ? Math.min(-cash, dueCash) : Math.min(-cash, totalDue * frac) / (1 + pi * frac)) : 0;
+  const payShare = dueCash > 0 ? Math.max(0, 1 - shortfall / dueCash) : 1;
   if (shortfall > 0) cash += shortfall;
   // v0.8.0: a minor's savings never go negative — parents cover any gap
   if (age < 18 && cash < 0) cash = 0;
   const freeze = () => { credit.frozenUntil = Math.max(credit.frozenUntil ?? 0, calYear + 1 + PARAMS.freezeYears.value); };
+  let payable = hasRentals ? totalDue * payShare : 0;
   for (const du of dues) {
-    const paid = du.due * payShare;
+    // Prioritize core debts, then each rental in purchase order, rather than defaulting every unit
+    // in lockstep when the household is a small amount short.
+    const paid = hasRentals ? Math.min(du.due, Math.max(0, payable)) : du.due * payShare;
+    if (hasRentals) payable -= paid;
     const unpaid = du.due - paid;
     if (du.kind === 'mortgage' && house) {
       house.missed = unpaid > 1e-6 ? house.missed + 1 : 0;
@@ -432,6 +475,27 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
         if (proceeds >= 0) cash += proceeds; else credit.unsecuredDebt += -proceeds;
         emit('foreclosure', { amount: Math.round(proceeds) }); stats.happy -= 12; freeze(); credit.defaults += 1;
         house = undefined;
+      }
+    } else if (du.kind === 'rental') {
+      const r = rentals![du.i]!;
+      const got = paid * frac;
+      rentalPaid += got;
+      r.lastCashflow = (r.lastCashflow ?? 0) - got;
+      if (dies) {
+        r.balance = Math.max(0, (r.balance * (1 + du.rate * frac) - got) / (1 + pi * frac));
+        continue;
+      }
+      r.missed = unpaid > 1e-6 ? r.missed + 1 : 0;
+      r.balance = (r.balance * (1 + du.rate) - paid + (r.missed ? PARAMS.lateFee.value * du.due : 0)) / (1 + pi);
+      r.termLeft = Math.max(1, r.termLeft - 1);
+      if (r.balance < 1e-6) { r.balance = 0; r.termLeft = 0; }
+      else if (r.missed === 1) { emit('rentalPaymentMissed', { id: r.id }); stats.happy -= 2; }
+      else if (r.missed >= 2) {
+        const proceeds = rentalSaleNet(r);
+        if (proceeds >= 0) cash += proceeds; else credit.unsecuredDebt += -proceeds;
+        emit('rentalForeclosure', { id: r.id, amount: Math.round(proceeds) });
+        stats.happy -= 8; freeze(); credit.defaults += 1;
+        foreclosedRentals.add(r.id);
       }
     } else if (du.kind === 'loan') {
       const l = loans[du.i]!;
@@ -448,27 +512,131 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       }
     }
   }
+  rentals = rentals?.filter((r) => !foreclosedRentals.has(r.id));
   loans = loans.filter((l) => l.status === 'active' || calYear - l.startYear < 1);
-  // Item 6 (v0.15.0): auto-decide sets the year-end target itself until the player allocates by hand (pure policy, no RNG)
-  const autoInv = !!m && !dies && ls.auto === 'on' && independent && !s.actions.some((a) => a.t === 'alloc');
-  if (m && (active || autoInv) && !dies) {
+  const dueMissed = payShare < 1 || !!house?.missed || loans.some((l) => l.missed > 0) || !!rentals?.some((r) => r.missed > 0);
+  const reserve = Math.max(0, consumption + totalDue);
+  const unsecuredBalance = credit.unsecuredDebt + loans.reduce((sum, l) => sum + (l.status === 'active' ? l.balance : 0), 0);
+  const employed = inLabor && !unemployed;
+  if (profile && independent && !dies) {
+    const snapshot: LifeState = { ...s, family, stats, flags, career, econ: { ...s.econ, cash, employed, retired } };
+    const manual = s.actions.flatMap((a) => a.t === 'buy' && a.age === age ? [a.id] : []);
+    const habits = planAutoLifestyle({
+      profile, age, health: stats.health, healthDropping: stats.health < s.stats.health - 2,
+      bond: Number(flags.bond ?? 50), smart: stats.smart, hasFamily: !!family.spouse || family.parentsAlive || family.children.length > 0,
+      employed, freeCash: !dueMissed && credit.unsecuredDebt <= 0 ? cash - reserve : 0,
+      price: (id) => itemState(data, snapshot, id).price,
+      eligible: (id) => itemState(data, snapshot, id).ok,
+      setting: (id) => ls['rt:' + id] as AutoRoutineSetting,
+      lastBought: (id) => {
+        const autoAge = Number(flags['auto:buy:' + id] ?? -1);
+        const manualAge = s.actions.reduce((last, a) => a.t === 'buy' && a.id === id ? Math.max(last, a.age) : last, -1);
+        const last = Math.max(autoAge, manualAge);
+        return last >= 0 ? last : undefined;
+      },
+      alreadyBought: manual, existingHabits: autoHabits(snapshot), automatic: ls.autoLifestyle !== 'off',
+    });
+    for (const id of habits) {
+      const it = itemById(id)!; const price = itemState(data, snapshot, id).price;
+      cash -= price / (1 + pi); cons += price;
+      for (const [k, v] of Object.entries(it.fx) as [keyof typeof stats, number][]) stats[k] += v;
+      if (it.bond) flags.bond = bondAdd({ ...s, flags }, it.bond);
+      flags['auto:buy:' + id] = age;
+      emit('rt_' + id, { amount: Math.round(price) });
+    }
+  }
+  // Existing lives retain the legacy investment policy unless the new mode is explicitly enabled.
+  const classicInv = !upgradedAuto && ls.auto === 'on' && independent && !s.actions.some((a) => a.t === 'alloc');
+  const newInv = upgradedAuto && !!profile && independent && ls.autoInvest !== 'off' && !flags.autoInvestManual;
+  const autoRentalEnabled = newInv && ls.autoRental === 'on' && (rentals?.length ?? 0) < RENTAL_PARAMS.maxProperties;
+  if (m && (active || classicInv || newInv) && !dies) {
     const canBuy = (a: InvestAsset) => available(m, a, s.cur, calYear, age, { levBase: portfolio.levBase, cooldownUntil: portfolio.cooldownUntil, frozenUntil: credit.frozenUntil }).ok;
-    if (autoInv) portfolio = { ...portfolio, rebalance: true, target: autoInvestTarget({ cash, invested: investedValue(portfolio), consumption: cons, age, debt: credit.unsecuredDebt, canBuy }) };
-    const rb = rebalanceStep(portfolio, cash, canBuy);
-    portfolio = rb.p; cash = rb.cash;
-    for (const e of rb.events) emit(e.id, e.vars);
+    let skipTrade = false;
+    if (classicInv) portfolio = { ...portfolio, rebalance: true, target: autoInvestTarget({ cash, invested: investedValue(portfolio), consumption: cons, age, debt: credit.unsecuredDebt, canBuy }) };
+    if (newInv && profile) {
+      const plan = planAutoInvestment({
+        profile, age, smart: stats.smart, cash, invested: investedValue(portfolio), reserve, income: Math.max(0, inc - s.econ.annuity), employed, retired,
+        unsecuredDebt: unsecuredBalance, dueMissed, canBuy, rentalEnabled: autoRentalEnabled, familyPressure: kids0 > 0 || !!family.spouse && cash < reserve * 2,
+      });
+      if (plan.pause) {
+        skipTrade = true;
+        // Clear an auto-generated target so disabling this module cannot leave an autonomous allocation active.
+        portfolio = { ...portfolio, target: {}, rebalance: false };
+      } else portfolio = { ...portfolio, rebalance: true, target: plan.target };
+      flags.autoPortfolio = true;
+    } else if (upgradedAuto && flags.autoPortfolio && !flags.autoInvestManual) {
+      portfolio = { ...portfolio, target: {}, rebalance: false };
+    }
+    if (!skipTrade) {
+      const rb = rebalanceStep(portfolio, cash, canBuy);
+      portfolio = rb.p; cash = rb.cash;
+      for (const e of rb.events) emit(e.id, e.vars);
+    }
   }
   const invested = investedValue(portfolio);
   const houseEquity = house ? house.value - house.balance : 0;
+  const rentalNetWorth = rentalEquity(rentals);
   const debt = loans.reduce((a, l) => a + (l.status === 'active' ? l.balance : 0), 0) + credit.unsecuredDebt;
-  const row: YearRow = { age, calYear, income: inc, consumption: cons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt, pension: pension * frac,
-    debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying };
-  const next: LifeState = {
+  const row: YearRow = { age, calYear, income: inc, consumption: cons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt + rentalNetWorth, pension: pension * frac,
+    debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying,
+    ...(hasRentals ? { rentalIncome: rentalGross, rentalCost, rentalCashflow: rentalGross - rentalCost - rentalPaid, rentalEquity: rentalNetWorth } : {}) };
+  let next: LifeState = {
     ...s, phase: dies ? 'dead' : 'life', age: dies ? age : age + 1, stats: { health: clampStat(stats.health), happy: clampStat(stats.happy), smart: clampStat(stats.smart), social: clampStat(stats.social) },
     econ: { cash, incomeReal: inc, pct, employed: inLabor && !unemployed, earnSum, earnN, annuity: s.econ.annuity, retired: retired && !!data.hp },
-    career, family, portfolio, house, loans, credit, years: [...s.years, row], events: evs, flags,
+    career, family, portfolio, house, loans, credit, years: [...s.years, row], events: evs, flags, ...(rentals ? { rentals } : {}),
   };
   if (dies) next.death = { age, frac, year: calYear, cause: causeLabel(age) };
+  delete next.autoProposals;
+  if (upgradedAuto && profile && !dies) {
+    const proposals: AutoProposal[] = [];
+    if (ls.autoCareer !== 'off' && !['prison', 'job_seeker'].includes(career.occ ?? '') && svcF === 0) {
+      const changed = flags.autoJobHiredAge === age || eventIds.some((id) => ['job_change', 'oc_switch', 'oc_rare', 'oc_biz_start', 'oc_biz_fail', 'oc_back', 'in_kr_early_exit'].includes(id));
+      const wage = Math.max(0, inc - s.econ.annuity);
+      const marketWage = Math.max(1, career.lastWage || d.mean * 0.65);
+      const history = s.years.slice(-2);
+      const wageStagnant = history.length === 2 && history.every((y) => !y.unemployed && y.inLabor)
+        && wage <= history[1]!.income * 1.01 && history[1]!.income <= history[0]!.income * 1.01;
+      const contents = inLabor && !retired && !changed ? generateJobOffers(next, calYear, gdp0, unempR.v, employed ? wage : marketWage, occOn) : [];
+      const result = planAutoCareer({
+        seed: s.seed, age, firstWorkingAge: career.workStart ?? age,
+        lastSearchAge: typeof flags.autoLastSearch === 'number' ? flags.autoLastSearch : undefined,
+        employed, retired, inLabor, happy: stats.happy, smart: stats.smart, social: stats.social, wageStagnant,
+        changedThisYear: changed, previousWage: employed ? wage : 0, offers: contents,
+      });
+      if (result.searched) {
+        flags.autoLastSearch = age;
+        emit('autoJobSearch', { offers: result.offer ? 1 : 0 });
+      }
+      const offer = contents.find((o) => o === result.offer);
+      if (offer && next.age < retireAge) {
+        proposals.push({
+          id: 'job', kind: 'job', age: next.age, title: offer.occ ?? 'same-role', occ: offer.occ, multiplier: offer.multiplier,
+          wage: offer.wage, currentWage: employed ? wage : 0, improve: employed && wage > 0 ? offer.wage / wage - 1 : 0,
+          improvedConditions: offer.quality > offer.currentQuality, quality: offer.quality,
+        });
+      }
+    }
+    if (autoRentalEnabled && profile.route === 'rental') {
+      const term: RentalTerm = 30, management: RentalManagement = 'self';
+      const quote = rentalQuote(data, next, term, management);
+      const incomeY = Math.max(0, inc - s.econ.annuity);
+      if (rentalAutoGate({
+        profile, cash, down: quote.down, reserve: cons + quote.existingService + quote.pmt, income: incomeY,
+        stressCashflow: quote.stressCashflow, employed, dueMissed, unsecuredDebt: unsecuredBalance,
+        alreadyBought: flags.autoLastRental === next.age, quoteOK: quote.ok,
+      })) {
+        proposals.push({ id: 'rental', kind: 'rental', age: next.age, term, management, price: quote.price, down: quote.down, cashflow: quote.cashflow, stressCashflow: quote.stressCashflow });
+      } else if (age % 3 === 0 && (rentals?.length ?? 0) > 0) {
+        emit('autoRentalSkipped', { reason: !employed || dueMissed || unsecuredBalance > 0 ? 'income'
+          : cash - quote.down < cons + quote.existingService + quote.pmt ? 'reserve' : quote.stressCashflow < -0.05 * incomeY ? 'stress' : 'eligibility' });
+      }
+    }
+    if (proposals.length) next = { ...next, autoProposals: proposals };
+    for (const p of proposals) {
+      const setting = p.id === 'job' ? ls.autoApprovalJob : ls.autoApprovalBuy;
+      if (setting === 'off') next = resolveAutoDecision(data, next, p.id, true);
+    }
+  }
   return next;
 }
 
@@ -501,7 +669,17 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
   const actions = [...s.actions, a];
   if (a.t === 'alloc') {
     const p: Portfolio = { ...s.portfolio, target: { ...a.target }, levBase: a.levBase ?? s.portfolio.levBase, levK: a.levK ?? s.portfolio.levK };
+    if (s.flags.autoPortfolio || s.flags.autoInvestManual !== undefined || s.actions.some((x) => x.t === 'life' && x.key === 'autoPlan')) {
+      const flags: LifeState['flags'] = { ...s.flags, autoInvestManual: true };
+      delete flags.autoPortfolio;
+      return { ...s, portfolio: { ...p, rebalance: true }, autoProposals: s.autoProposals?.filter((x) => x.id !== 'rental'), flags, actions };
+    }
     return { ...s, portfolio: p, actions };
+  }
+  if (a.t === 'autoDecision') {
+    if (a.age !== s.age || s.death || typeof a.accept !== 'boolean') return s;
+    const next = resolveAutoDecision(_data, s, a.id, a.accept);
+    return next === s ? s : { ...next, actions };
   }
   if (a.t === 'buy') {
     const b = buy(_data, s, a.id); if (!b) return s;
@@ -509,10 +687,45 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
     return { ...s, stats: b.stats, econ: { ...s.econ, cash: b.cash }, flags, actions };
   }
   if (a.t === 'sell') { const b = sell(_data, s, a.id); return b ? { ...s, stats: b.stats, econ: { ...s.econ, cash: b.cash }, actions } : s; }
-  if (a.t === 'life') { const def = LIFESTYLE.find((l) => l.key === a.key); const okKey = def ? def.opts.includes(a.value) : (a.key.startsWith('rt:') || a.key === 'auto') && ['on', 'off'].includes(a.value);
-    return okKey ? { ...s, actions } : s; }
-  const q = decisionQuote(_data, s);
+  if (a.t === 'life') {
+    const def = LIFESTYLE.find((l) => l.key === a.key);
+    const isRoutine = a.key.startsWith('rt:');
+    const okKey = def ? def.opts.includes(a.value) : ((isRoutine || AUTO_SETTINGS.has(a.key)) && (a.value === 'on' || a.value === 'off' || isRoutine && a.value === 'auto'));
+    if (!okKey) return s;
+    if (a.key === 'autoPlan' && a.value === 'on' && s.flags.autoInvestManual === undefined && s.actions.some((x) => x.t === 'alloc')) {
+      return { ...s, flags: { ...s.flags, autoInvestManual: true }, actions };
+    }
+    if (a.key === 'autoInvestManual') return { ...s, flags: { ...s.flags, autoInvestManual: a.value === 'on' }, actions };
+    if (a.value === 'off' && (a.key === 'autoPlan' || a.key === 'autoCareer' || a.key === 'autoRental' || a.key === 'autoInvest')) {
+      const affected = a.key === 'autoCareer' ? 'job' : a.key === 'autoPlan' ? undefined : 'rental';
+      const proposals = s.autoProposals?.filter((p) => !!affected && p.id !== affected);
+      if (s.flags.autoPortfolio && (a.key === 'autoPlan' || a.key === 'autoInvest')) {
+        return { ...s, autoProposals: proposals, portfolio: { ...s.portfolio, target: {}, rebalance: false }, actions };
+      }
+      return { ...s, autoProposals: proposals, actions };
+    }
+    return { ...s, actions };
+  }
   const year = s.born.year + s.age;
+  if (a.t === 'buyRental') {
+    if (a.age !== s.age || s.death || !RENTAL_TERMS.includes(a.term) || !isRentalManagement(a.management)) return s;
+    const qq = rentalQuote(_data, s, a.term, a.management);
+    if (!qq.ok) return s;
+    return { ...acquireRental(s, qq, a.term, a.management), actions };
+  }
+  if (a.t === 'sellRental' || a.t === 'manageRental') {
+    if (a.age !== s.age || s.death) return s;
+    const r = s.rentals?.find((x) => x.id === a.id);
+    if (!r || !s.rentals) return s;
+    if (a.t === 'manageRental') {
+      if (!isRentalManagement(a.management) || r.management === a.management) return s;
+      return { ...s, rentals: s.rentals.map((x) => x.id === a.id ? { ...x, management: a.management } : x), actions };
+    }
+    const proceeds = rentalSaleNet(r);
+    const credit = { ...s.credit, unsecuredDebt: s.credit.unsecuredDebt + Math.max(0, -proceeds) };
+    return { ...s, rentals: s.rentals.filter((x) => x.id !== a.id), credit, econ: { ...s.econ, cash: s.econ.cash + Math.max(0, proceeds) }, actions };
+  }
+  const q = decisionQuote(_data, s);
   if (a.t === 'buyHouse') {
     const qq = a.term ? decisionQuote(_data, s, a.term) : q;
     if (!qq.house.ok || s.house) return s; // invalid in this state → ignored (not recorded)
@@ -570,7 +783,8 @@ export function decisionQuote(data: DataBundle, s: LifeState, term: number = PAR
   const incomeY = s.econ.employed ? s.econ.incomeReal : 0;
   const frozen = s.credit.frozenUntil !== undefined && year < s.credit.frozenUntil;
   const existingService = (s.house && s.house.balance > 0 ? pmt(s.house.balance, lr.i + PARAMS.mortgageSpread.value, s.house.termLeft) : 0)
-    + s.loans.filter((l) => l.status === 'active').reduce((a, l) => a + l.pmt, 0);
+    + s.loans.filter((l) => l.status === 'active').reduce((a, l) => a + l.pmt, 0)
+    + (s.rentals ?? []).reduce((a, r) => a + (r.balance > 0 ? pmt(r.balance, rentalRate(data, r.country, year).rate, r.termLeft) : 0), 0);
   // house
   const { d } = incomeDist(c, Math.min(year, 2100));
   const price = PARAMS.priceToIncome.value * d.mean;
@@ -611,6 +825,128 @@ export function decisionQuote(data: DataBundle, s: LifeState, term: number = PAR
     house: { ok: !hWhy, why: hWhy, price, down, loan: loanAmt, rate: mRate, pmt: mPmt, est: hEst, term: mTerm, needIncome, needDown: down, dsrMax: PARAMS.dsrProxy.value },
     loan: { ok: !lWhy, why: lWhy, max, rate, src: rule?.src ?? 'proxy', note: rule?.note ?? '', noteKey: rule?.noteKey ?? 'none', term: cTerm, bridgeNeed: Math.max(0, -s.econ.cash) },
     annuity: { ok: !aWhy, why: aWhy, max: aMax, per1000 },
+  };
+}
+
+
+
+const AUTO_SETTINGS = new Set(['auto', 'autoPlan', 'autoInvest', 'autoInvestManual', 'autoCareer', 'autoLifestyle', 'autoRental', 'autoApprovalBuy', 'autoApprovalJob']);
+function acquireRental(s: LifeState, quote: RentalQuote, term: RentalTerm, management: RentalManagement): LifeState {
+  const count = Number(s.flags['rentals:bought:' + s.age] ?? 0) + 1;
+  const r: RentalProperty = {
+    id: 'R' + s.age + '-' + count, country: s.cur, value: quote.price, price0: quote.price, boughtYear: s.age + s.born.year,
+    balance: quote.loan, termLeft: term, missed: 0, est: quote.est, management,
+    grossRent0: quote.fullRent, meanIncome0: quote.meanIncome,
+  };
+  return {
+    ...s, rentals: [...(s.rentals ?? []), r], econ: { ...s.econ, cash: s.econ.cash - quote.down },
+    flags: { ...s.flags, ['rentals:bought:' + s.age]: count, autoLastRental: s.age },
+  };
+}
+function resolveAutoDecision(data: DataBundle, s: LifeState, id: 'job' | 'rental', accept: boolean): LifeState {
+  const p = s.autoProposals?.find((x) => x.id === id && x.age === s.age);
+  if (!p) return s;
+  let next: LifeState = { ...s, autoProposals: s.autoProposals!.filter((x) => x !== p) };
+  if (p.kind === 'rental') {
+    const quote = rentalQuote(data, s, p.term, p.management);
+    const last = s.years.at(-1);
+    const snapshot = lifestyleAt(s.actions, s.age);
+    const allowed = accept && snapshot.autoPlan === 'on' && snapshot.autoRental === 'on' && snapshot.autoInvest !== 'off'
+      && !s.flags.autoInvestManual && quote.ok && s.flags.autoLastRental !== s.age && !!last
+      && s.credit.unsecuredDebt <= 0 && !s.loans.some((l) => l.status === 'active' && l.balance > 0) && !s.house?.missed && !s.loans.some((l) => l.missed > 0) && !s.rentals?.some((r) => r.missed > 0)
+      && s.econ.cash - quote.down >= last.consumption + quote.existingService + quote.pmt
+      && quote.stressCashflow >= -0.05 * Math.max(0, s.econ.incomeReal - s.econ.annuity);
+    if (allowed) next = acquireRental(next, quote, p.term, p.management);
+    return { ...next, events: [...s.events, { age: s.age, id: allowed ? 'autoRentalAccepted' : 'autoRentalDeclined', vars: allowed ? { price: Math.round(quote.price) } : undefined }] };
+  }
+  const career = s.career;
+  const snapshot = lifestyleAt(s.actions, s.age);
+  const allowed = accept && snapshot.autoPlan === 'on' && snapshot.autoCareer !== 'off' && !s.econ.retired && s.flags.autoJobHiredAge !== s.age;
+  if (allowed) {
+    const occ = p.occ ? occById(p.occ) : undefined;
+    next = { ...next,
+      stats: { ...s.stats, happy: clampStat(s.stats.happy + (p.improvedConditions ? 3 : 1)) },
+      career: { ...career, mult: career.mult * p.multiplier, ...(occ && p.occ !== career.occ ? { occ: p.occ, occPrev: career.occ, occLegit: p.occ, rung: 0, bizAge: undefined, track: occ.group === 'public' ? 'stable' : 'private' } : {}) },
+      flags: { ...s.flags, autoJobHiredAge: s.age, autoJobQuality: p.quality },
+    };
+  }
+  return { ...next, events: [...s.events, { age: s.age, id: allowed ? 'autoJobAccepted' : 'autoJobDeclined', vars: allowed ? { pct: Math.round(p.improve * 100) } : undefined }] };
+}
+
+interface CareerCandidate extends AutoJobOffer { occ?: string; multiplier: number }
+function generateJobOffers(s: LifeState, completedYear: number, gdp: number, unemployment: number, referenceWage: number, occOn: boolean): CareerCandidate[] {
+  const results: CareerCandidate[] = [];
+  const age = s.age - 1;
+  const r = rngFromString(`${s.seed}:auto-job-offers:${age}`);
+  const curr = occById(s.career.occ);
+  const currentQuality = Number(s.flags.autoJobQuality ?? (curr ? Math.max(25, Math.min(85, 70 - curr.risk.unemp * 12)) : 60));
+  const possible = Math.max(0, Math.min(1, unemployment));
+  for (let i = 0; i < 3; i++) {
+    if (r.next() < possible) continue;
+    const role = i !== 0 && occOn ? entryDraw({
+      iso: s.cur, year: completedYear, gdp, plan: s.career.plan, quintile: s.born.quintile,
+      urban: s.born.urban, sex: s.born.sex, age, smart: s.stats.smart, social: s.stats.social,
+    }, r.next(), r.next()) : curr?.id;
+    const occ = occById(role);
+    if (role && occ && (!ENTRY_GROUPS.includes(occ.group) || occ.group === 'special' && occ.drv.rare)) continue;
+    const previousF = curr ? occWageF(curr.id, s.career.rung ?? 0, gdp, s.career.plan, s.born.iso) : 1;
+    const nextF = occ ? occWageF(occ.id, occ.id === curr?.id ? s.career.rung ?? 0 : 0, gdp, s.career.plan, s.born.iso) : 1;
+    const bonus = 0.88 + 0.26 * r.next();
+    const wage = referenceWage * nextF / previousF * bonus;
+    const quality = Math.max(0, Math.min(100, 48 + 39 * r.next() - (occ?.risk.unemp ?? 1) * 9 + (occ?.group === 'public' ? 12 : 0)));
+    const fit = Math.min(1, (occ?.group === curr?.group ? 0.55 : 0.30) + s.stats.smart * 0.004 + (r.next() - 0.5) * 0.25);
+    results.push({ id: (role ?? 'same-role') + ':' + i, occ: role, wage, quality, currentQuality, fit, multiplier: bonus });
+  }
+  return results;
+}
+
+function isRentalManagement(mode: string): mode is RentalManagement { return mode === 'self' || mode === 'agent'; }
+function rentalRate(data: DataBundle, iso: Iso3, year: number) {
+  const lr = data.markets ? lendingRate(data.markets, iso, year, (i, y) => seriesAt(data.country(i).series.cpi, y).v) : { i: 0.05, est: true };
+  return { rate: lr.i + PARAMS.mortgageSpread.value, est: lr.est };
+}
+export interface RentalQuote {
+  ok: boolean; why?: 'nodata' | 'age' | 'owned' | 'frozen' | 'noincome' | 'nodown' | 'dsr';
+  price: number; down: number; loan: number; rate: number; pmt: number; gross: number; net: number;
+  cashflow: number; stressCashflow: number; vacancyCashflow: number; rateCashflow: number;
+  needIncome: number; dsrMax: number; est: boolean; term: RentalTerm; existingService: number;
+  management: RentalManagement; fullRent: number; meanIncome: number; operatingCost: number;
+}
+export function rentalQuote(data: DataBundle, s: LifeState, term: RentalTerm = 30, management: RentalManagement = 'self'): RentalQuote {
+  const year = s.born.year + s.age;
+  const meanIncome = incomeDist(data.country(s.cur), Math.min(year, 2100)).d.mean;
+  const price = PARAMS.priceToIncome.value * meanIncome;
+  const loan = term ? price * RENTAL_PARAMS.ltv : 0;
+  const down = price - loan;
+  const local = rentalRate(data, s.cur, year);
+  const rate = term ? local.rate : 0;
+  const payment = term ? pmt(loan, rate, term) : 0;
+  const stressPayment = term ? pmt(loan, rate + RENTAL_PARAMS.stressRateIncrease, term) : 0;
+  const fullRent = price * RENTAL_PARAMS.grossYield;
+  const occupancy = rentalOccupancy(management);
+  const op = rentalOperation(fullRent, price, occupancy, management);
+  const stressed = rentalOperation(fullRent, price, occupancy - RENTAL_PARAMS.stressVacancyMonths / 12, management);
+  const income = Math.max(0, s.econ.employed ? s.econ.incomeReal - s.econ.annuity : 0);
+  const unsecured = s.credit.unsecuredDebt + s.loans.reduce((sum, l) => sum + (l.status === 'active' ? l.balance : 0), 0);
+  const dsrMax = data.markets ? creditRule(data.markets, s.cur, year, income, unsecured, (y) => seriesAt(data.country('USA').series.cpi, y).v).dsrMax : PARAMS.dsrProxy.value;
+  const existingService =
+    (s.house && s.house.balance > 0 ? pmt(s.house.balance, local.rate, s.house.termLeft) : 0)
+    + s.loans.reduce((a, l) => a + (l.status === 'active' ? l.pmt : 0), 0)
+    + (s.rentals ?? []).reduce((a, r) => a + (r.balance > 0 ? pmt(r.balance, rentalRate(data, r.country, year).rate, r.termLeft) : 0), 0);
+  const needIncome = term ? (existingService + payment) / dsrMax : 0;
+  let why: RentalQuote['why'];
+  if (!data.hp || !Number.isFinite(price) || price <= 0) why = 'nodata';
+  else if (s.age < (term ? PARAMS.creditMinAge.value : RENTAL_PARAMS.cashMinAge)) why = 'age';
+  else if ((s.rentals?.length ?? 0) >= RENTAL_PARAMS.maxProperties) why = 'owned';
+  else if (term && year < (s.credit.frozenUntil ?? year)) why = 'frozen';
+  else if (term && income <= 0) why = 'noincome';
+  else if (s.econ.cash < down) why = 'nodown';
+  else if (term && income < needIncome) why = 'dsr';
+  return {
+    ok: !why, why, price, loan, down, rate, pmt: payment, gross: op.gross, net: op.net, fullRent, meanIncome,
+    operatingCost: op.operatingCost, cashflow: op.net - payment, stressCashflow: stressed.net - stressPayment,
+    vacancyCashflow: stressed.net - payment, rateCashflow: op.net - stressPayment,
+    dsrMax, existingService, needIncome, est: true, term, management,
   };
 }
 
