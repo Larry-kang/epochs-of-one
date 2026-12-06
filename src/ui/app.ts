@@ -662,6 +662,10 @@ const BIG = new Set(['first_paycheck', 'graduated', 'retire', 'promotion', 'ch_m
 const kindOf = (id: string) => (id.startsWith('ch_') ? 'decision' : TRAGIC_EVENTS.has(id) || /illness|loss|default|foreclos|margin/.test(id) ? 'bad' : BIG.has(id) ? 'big' : id.startsWith('fl_') ? 'note' : 'good');
 function evLine(e: { id: string; vars?: Record<string, unknown> }): string {
   const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occInSentence(occN(v), e.id === 'oc_biz_start' ? 'kind' : 'inline') : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
+  if (e.id === 'autoRentalSkipped') {
+    const why = ex('rentalBlocked_' + String(vars.reason));
+    return why || eventText(e.id);
+  }
   return eventText(e.id, vars as Record<string, string | number>);
 }
 function logYearsHtml(byAge: Map<number, LifeState['events']>, ages: number[], stars: boolean): string {
@@ -959,7 +963,7 @@ function hideChoice(): void {
 }
 
 // ---------- decisions (M4: allocation). Every decision is a recorded Action → deterministic replay.
-const ex = (key: string): string => tMaybe('xp_' + key);
+const ex = (key: string, vars?: Record<string, string | number>): string => tMaybe('xp_' + key, vars);
 const ASSET_LABEL: Record<InvestAsset, Parameters<typeof t>[0]> = { eqHome: 'a_eqHome', eqUS: 'a_eqUS', eqWorld: 'a_eqWorld', gold: 'a_gold', btc: 'a_btc', levEq: 'a_levEq' };
 function decide(a: Action): void {
   const r = run!;
@@ -1443,7 +1447,7 @@ function rentalSheet(): void {
         <label for="rental-management">${esc(ex('management'))} <select id="rental-management"><option value="self"${management === 'self' ? ' selected' : ''}>${esc(ex('self'))}</option><option value="agent"${management === 'agent' ? ' selected' : ''}>${esc(ex('agent'))}</option></select></label></div>
         <p class="small muted">${esc(ex('agentNote'))}</p>
         <dl class="facts"><dt>${esc(t('housePrice'))}</dt><dd>${esc(money(h.price))}${h.est ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
-        <dt>${esc(t('downPay'))}</dt><dd>${esc(money(h.down))}</dd>
+        <dt>${esc(h.loan && h.price ? ex('rentalDown', { pct: Math.round(100 * h.down / h.price) }) : ex('cashPurchase'))}</dt><dd>${esc(money(h.down))}</dd>
         <dt>${esc(t('yearPay'))}</dt><dd>${esc(money(h.pmt))}</dd>${term ? `<dt>${esc(t('needIncome'))}</dt><dd>${esc(money(h.needIncome))}</dd>` : ''}
         <dt>${esc(ex('expectedRent'))}</dt><dd>${esc(money(h.gross))}</dd><dt>${esc(ex('operatingNet'))}</dt><dd>${esc(money(h.net))}</dd>
         <dt>${esc(ex('cashflow'))}</dt><dd>${esc(money(h.cashflow))}</dd>
@@ -1509,7 +1513,7 @@ function renderAutoProposals(): void {
   el.innerHTML = `<h2 class="serif">${esc(ex('pending'))}</h2>
     ${proposals.map((p) => `<article class="card-lite"><h3>${esc(ex(p.kind === 'job' ? 'jobOffer' : 'buyRental'))}</h3>
       ${p.kind === 'job' ? `<p>${esc(p.occ && occById(p.occ) ? occN(p.occ) : ex('sameRole'))}</p><dl class="facts"><dt>${esc(ex('oldWage'))}</dt><dd>${esc(money(p.currentWage))}</dd><dt>${esc(ex('newWage'))}</dt><dd>${esc(money(p.wage))}</dd></dl>`
-        : `<dl class="facts"><dt>${esc(t('housePrice'))}</dt><dd>${esc(money(p.price))}</dd><dt>${esc(t('downPay'))}</dt><dd>${esc(money(p.down))}</dd><dt>${esc(ex('cashflow'))}</dt><dd>${esc(money(p.cashflow))}</dd><dt>${esc(ex('stress'))}</dt><dd>${esc(money(p.stressCashflow))}</dd></dl>`}
+        : `<dl class="facts"><dt>${esc(t('housePrice'))}</dt><dd>${esc(money(p.price))}</dd><dt>${esc(p.price ? ex('rentalDown', { pct: Math.round(100 * p.down / p.price) }) : ex('cashPurchase'))}</dt><dd>${esc(money(p.down))}</dd><dt>${esc(ex('cashflow'))}</dt><dd>${esc(money(p.cashflow))}</dd><dt>${esc(ex('stress'))}</dt><dd>${esc(money(p.stressCashflow))}</dd></dl>`}
       <div class="row"><button class="primary" data-ap-id="${p.id}" data-ap-accept="yes">${esc(ex('approve'))}</button>
       <button data-ap-id="${p.id}" data-ap-accept="no">${esc(ex('decline'))}</button><button class="ghost" data-ap-compare="${p.id}">${esc(ex('fork'))}</button></div></article>`).join('')}`;
   el.querySelectorAll<HTMLButtonElement>('[data-ap-compare]').forEach((b) => {

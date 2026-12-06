@@ -9,6 +9,41 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"xp_rentalDown": [
+"頭期款（{pct}%）",
+"Down payment ({pct}%)",
+"頭金（{pct}%）",
+"계약금 ({pct}%)",
+"Trả trước ({pct}%)"
+],
+"xp_rentalBlocked_income": [
+"這次先不買出租房：收入不穩或仍有欠款。",
+"Skipped a rental because income is unstable or debt is outstanding.",
+"収入が不安定か債務が残っているため、購入を見送った。",
+"소득이 불안정하거나 부채가 남아 있어 매입을 보류했다.",
+null
+],
+"xp_rentalBlocked_reserve": [
+"這次先不買出租房：買入後留不夠生活費和還款準備金。",
+"Skipped a rental to keep reserves for living costs and repayments.",
+"生活費と返済の予備資金が足りないため、購入を見送った。",
+"생활비와 상환 예비금이 부족해 매입을 보류했다.",
+null
+],
+"xp_rentalBlocked_stress": [
+"這次先不買出租房：空置加升息的現金缺口超過負擔上限。",
+"Skipped a rental because the vacancy and rate stress test exceeded the cash-flow limit.",
+"空室と金利上昇時の負担が上限を超えたため、購入を見送った。",
+"공실과 금리 상승 시 부담이 한도를 넘어서 매입을 보류했다.",
+null
+],
+"xp_rentalBlocked_eligibility": [
+"這次先不買出租房：未達貸款或購入條件。",
+"Skipped a rental because the loan or purchase requirements were not met.",
+"融資または購入の条件を満たさないため、購入を見送った。",
+"대출이나 매입 조건을 충족하지 못해 매입을 보류했다.",
+null
+],
 "xp_route": [
 "投資偏好",
 "Investment preference",
