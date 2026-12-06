@@ -26,10 +26,10 @@ for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['m390', { 
     await playTo(page, 16);
     await expect(page.locator('#spend')).toContainText('花錢·投資');
     await expect(page.locator('#fin-btns')).toBeVisible();
-    // the entry sits below the focus card (and below the ID card at 390px)
+    // The entry follows the focus card; mobile leaves the identity detail collapsed.
     const fy = (await page.locator('#focuscard').boundingBox())!.y, sy = (await page.locator('#spendcard').boundingBox())!.y;
     expect(sy).toBeGreaterThan(fy);
-    if (name === 'm390') expect(sy).toBeGreaterThan((await page.locator('#idcard').boundingBox())!.y);
+    if (name === 'm390') await expect(page.locator('#idcard')).toBeHidden();
     await page.locator('#spendcard').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `shots/v080/spend-entry-${name}.png` });
     await page.locator('#spend').click();

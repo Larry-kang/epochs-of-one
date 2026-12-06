@@ -18,6 +18,19 @@ test('rentals quote, buy, manage and individual sale on mobile', async ({ page }
   const dlg = page.locator('#rental-sheet');
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText('少租 2 個月且升息 2 個百分點');
+  const save = await page.evaluate(() => localStorage.getItem('epochs.save.v1'));
+  await expect(dlg.locator('#rental-reserve-months')).toBeVisible();
+  await expect(dlg.locator('#rental-normal')).toBeVisible();
+  await expect(dlg.locator('#rental-stress')).toBeVisible();
+  await dlg.locator('#rental-preview').click();
+  await expect(dlg.locator('#rental-comparison')).toContainText('不買出租房');
+  if (await dlg.locator('#rental-vs-equity').count()) {
+    await dlg.locator('#rental-vs-equity').click();
+    await expect(dlg.locator('#rental-comparison')).toContainText('繼續租屋＋買股');
+    await expect(dlg.locator('#rental-comparison')).toContainText('65%');
+  }
+  expect(await page.evaluate(() => localStorage.getItem('epochs.save.v1'))).toBe(save);
+  await dlg.locator('details > summary').click();
   await expect(dlg.getByText('頭期款（40%）')).toBeVisible();
   await expect(dlg.locator('#rental-buy')).toBeEnabled();
   await dlg.locator('#rental-buy').click();

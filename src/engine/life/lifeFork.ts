@@ -1,4 +1,5 @@
 // A fork is a read-only counterfactual, never a save, share-link action, or a change to the active life.
+import { available } from '../finance/access.ts';
 import { investedValue } from '../finance/portfolio.ts';
 import { rentalEquity } from '../finance/rentals.ts';
 import type { EventSystem } from './events.ts';
@@ -194,4 +195,16 @@ export function compareLiveFork(data: DataBundle, s: LifeState, original: Aged, 
   const option = allowed.find((a) => equalOption(alternate, a));
   if (option === undefined) return { ok: false, reason: allowed.length ? 'alternative' : 'anchor' };
   return measure(data, s, original, option, new Map(), s.age, events);
+}
+
+/** Preview the same on-screen rental quote against a reproducible equity allocation.
+ * This is an opt-in sandbox comparison; the active life, action log and existing home are untouched. */
+export function compareRentalInvestment(data: DataBundle, s: LifeState, purchase: Extract<Action, { t: 'buyRental' }>,
+  asset: 'eqWorld' | 'eqHome', events?: EventSystem): ForkResult {
+  if (s.death || purchase.age !== s.age || !data.markets || applyAction(data, s, purchase) === s)
+    return { ok: false, reason: 'anchor' };
+  if (!available(data.markets, asset, s.cur, s.born.year + s.age, s.age).ok)
+    return { ok: false, reason: 'alternative' };
+  const equity: Extract<Action, { t: 'alloc' }> = { t: 'alloc', age: s.age, target: { [asset]: .65 } };
+  return measure(data, s, purchase, equity, new Map(), s.age, events);
 }

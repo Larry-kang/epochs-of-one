@@ -40,6 +40,7 @@ test('JP life in Japanese: local occupation names, regular / non-regular badge, 
   await page.locator('#begin').click();
   await playToAge(page, 30);
   expect(await page.locator('html').getAttribute('lang')).toBe('ja');
+  await page.locator('.identity-fold > summary').click();
   await page.locator('#idcard').scrollIntoViewIfNeeded();
   const job = await page.locator('#id-job').count();
   if (job) {

@@ -15,7 +15,8 @@ import { personName } from './logic/person-name.ts';
 import { seriesAt } from '../engine/data/types.ts';
 import { defaultPick, minorById, type ChoiceOffer } from '../engine/life/choices.ts';
 import { autoProfile } from '../engine/life/autoPlan.ts';
-import { listForkAnchors, compareFork, compareLiveFork, type ForkResult } from '../engine/life/lifeFork.ts';
+import { financeDashboard, rentalReserve } from './logic/finance-dashboard.ts';
+import { listForkAnchors, compareFork, compareLiveFork, compareRentalInvestment, type ForkResult } from '../engine/life/lifeFork.ts';
 import { rentalQuote, rentalSaleNet, RENTAL_TERMS } from '../engine/life/sim.ts';
 import type { Action, LifeState } from '../engine/life/state.ts';
 import { available, INVEST_ASSETS, type InvestAsset } from '../engine/finance/access.ts';
@@ -430,6 +431,7 @@ function startLife(s: LifeState, cfg: LifeConfig, paceMin: 30 | 60 | 90, speed: 
 
 function lifeView(): void {
   const r = run!;
+  const detailOpen = matchMedia('(min-width: 701px)').matches ? ' open' : '';
   nudged = new Set();
   view(`<header class="topbar" id="topbar">
   <div class="tb-left"><span class="tb-mark serif">${esc(APP.name)}</span><span class="tb-who"><span class="tb-age serif" id="age"></span><span class="tb-name" id="tb-name"></span></span>
@@ -447,9 +449,12 @@ function lifeView(): void {
   </div>
 </header>
 <div class="scene-banner" id="scene"></div>
-<div class="play">
+<div class="play play-edition">
   <h1 tabindex="-1" class="sr-only">${esc(t('age'))}</h1>
-  <aside class="col-left">
+  <aside class="col-left" aria-label="${esc(ex('lifeIdentity'))}">
+    <details class="panel-fold identity-fold"${detailOpen}>
+    <summary><span>${esc(ex('lifeIdentity'))}</span><span class="muted mono" id="identity-brief"></span></summary>
+    <div class="panel-fold-body">
     <article class="idcard card" id="idcard"></article>
     <section class="card status"><h2 class="serif">${esc(t('statusTitle'))} <small class="mono">0–100</small></h2>
       <div id="stats" class="stats"></div>
@@ -457,19 +462,26 @@ function lifeView(): void {
       <p class="status-line"><span id="status" class="pill-s"></span> <span class="muted small" id="where"></span> <span class="sr-only" id="who"></span></p>
       <div class="money"><div><span class="muted">${esc(t('cash'))}</span><strong id="cash"></strong></div><div><span class="muted">${esc(t('liquid'))}</span><strong id="liq"></strong></div><div><span class="muted">${esc(t('invested'))}</span><strong id="inv"></strong></div><div><span class="muted">${esc(t('houseEq'))}</span><strong id="heq"></strong></div><div><span class="muted">${esc(t('debt'))}</span><strong id="debt"></strong></div><div><span class="muted">${esc(t('income'))}</span><strong id="inc"></strong></div></div>
     </section>
+    </div></details>
   </aside>
-  <main class="col-mid">
+  <section class="col-mid" aria-labelledby="year-desk-title">
+    <header id="year-desk" class="year-desk">
+      <div><p class="mono small muted" id="desk-year"></p><h2 id="year-desk-title" class="serif">${esc(ex('yearDesk'))}</h2></div>
+      <span class="year-desk-status" id="desk-status"></span>
+    </header>
     <section id="panel" class="panel card" hidden></section>
     <section id="auto-proposals" class="card" hidden></section>
     <section class="card focuscard" id="focuscard" hidden><h2 class="serif">${esc(t('focusTitle'))} <small class="muted">${esc(t('focusNote'))}</small></h2><div class="focus-pills" id="focus-pills" role="radiogroup" aria-label="${esc(t('focusTitle'))}"></div><p class="small muted fc-feedback" id="fc-feedback" hidden></p></section>
     <section class="card spendcard" id="spendcard" hidden><button id="spend" class="primary wide spend-entry"></button><p class="muted small" id="spend-hint" hidden></p>
       <div class="fin-btns" id="fin-btns"><button id="invest" class="ghost">${esc(t('investBtn'))}</button><button id="house" class="ghost">${esc(t('houseBtn'))}</button><button id="loan" class="ghost">${esc(t('loanBtn'))}</button><button id="annuity" class="ghost">${esc(t('annuityBtn'))}</button></div></section>
     <section class="card logcard"><h2 class="serif">${esc(t('log'))}</h2><ol id="log" class="log" aria-live="polite"${contentLangAttr()}></ol>${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<button class="ghost small" id="log-more" hidden></button></section>
-  </main>
-  <aside class="col-right">
+  </section>
+  <aside class="col-right" aria-label="${esc(ex('lifeContext'))}">
+    <details class="panel-fold context-fold"${detailOpen}><summary>${esc(ex('lifeContext'))}</summary><div class="panel-fold-body">
     <section class="card"><h2 class="serif">${esc(t('famTitle'))}</h2><dl id="family" class="fam"></dl></section>
     <section class="card"><h2 class="serif">${esc(t('peersTitle'))} <small class="mono">${esc(t('peersNote'))}</small></h2><ul id="peers" class="peers"><li class="muted small">${esc(t('peersLoading'))}</li></ul></section>
     <section class="card"><h2 class="serif">${esc(t('mapTitle'))} <small class="mono">${esc(t('mapNote'))}</small></h2><div id="lifemap" class="lifemap" role="img" aria-label="${esc(t('mapTitle'))}"></div></section>
+    </div></details>
   </aside>
 </div>
 <section id="choice" class="choice modal" hidden aria-live="assertive" role="dialog" aria-modal="true"${contentLangAttr()}></section>
@@ -629,6 +641,11 @@ function renderLife(full: boolean): void {
   { const nm = q('tb-name'); if (nm.textContent !== pn(s.name.full)) { nm.textContent = pn(s.name.full); nm.title = pn(s.name.full); } }
   q('cal').textContent = `${t('yearOf', { year: cal })} · ${pn(s.name.full)} · ${t('paceShort', { min: r.paceMin })}`;
   q('status').textContent = statusText(s);
+  q('identity-brief').textContent = `${nameOf(s.cur)} · ${statusText(s)}`;
+  q('desk-year').textContent = t('yearOf', { year: cal });
+  const waiting = (s.autoProposals?.length ?? 0) + pendingOffers(bundle(), s).length;
+  q('desk-status').textContent = waiting ? ex('yearDecisions', { n: waiting }) : ex('yearNoDecision');
+  q('desk-status').classList.toggle('has-decisions', waiting > 0);
   renderFocus(); renderSpendCard(); renderPeers(); renderScene();
   const [l1, l2] = folioLines(s.name.given ? s.name.full.normalize('NFKD') : 'X', s.born.iso, s.born.year, s.born.sex, s.seed);
   q('idcard').innerHTML = `<header class="band small"><span>${esc(t('idTitle'))} · <span class="mono">${s.cur}</span></span><span class="mono">${cal}</span></header>
@@ -751,8 +768,8 @@ function renderSpendCard(): void {
   if (open && (ls.auto === 'on') !== autoOn()) decide({ t: 'life', age: s.age, key: 'auto', value: autoOn() ? 'on' : 'off' });
 }
 function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
-  const r = run!; const wasRunning = !r.paused; r.paused = true; syncPause();
-  const dlg = document.createElement('dialog'); dlg.className = 'sheet spend'; dlg.id = 'spend-sheet';
+  const r = run!; const wasRunning = !r.paused; const origin = document.activeElement; r.paused = true; syncPause();
+  const dlg = document.createElement('dialog'); dlg.className = 'sheet spend finance-sheet'; dlg.id = 'spend-sheet'; dlg.setAttribute('aria-labelledby', 'spend-sheet-title');
   let tab = tab0; let more = false;
   const chips = (it: Item) => [...(Object.entries(it.fx) as [string, number][]).map(([k, v]) => `<span class="chip ${v > 0 ? 'up' : 'down'}">${esc(t(k as 'health'))}${v > 0 ? '↑' : '↓'}${Math.abs(v)}</span>`),
     ...(it.bond ? [`<span class="chip up">${esc(t('bond'))}↑</span>`] : [])].join('');
@@ -768,8 +785,10 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
     return `<li class="item${st.ok || it.id === 'house' ? '' : ' off'}"><div><b>${esc(t(('it_' + it.id) as 'it_gym'))}</b> ${tag}${owned(s, it.id) ? ` <small class="muted">· ${esc(t('spendOwned'))}</small>` : ''}<div class="chips">${chips(it)}</div></div>
       <div class="buy"><span class="mono">${st.price > 0 ? esc(money(st.price)) : esc(t('spendFree'))}</span>${btn}</div></li>`;
   };
-  const draw = () => {
+  const draw = (focusTab = false) => {
     const s = r.s; const open = spendOpen(s.age); if (!open) tab = 'spend';
+    const dashboard = financeDashboard(bundle(), s);
+    const last = dashboard.last;
     const ls = lifestyleAt(s.actions, s.age); const auto = autoOn();
     const sorted = situationSort(bundle(), s);
     const houseRow = open && s.age >= (itemById('house')?.from ?? 22) && !s.house ? ['house'] : [];
@@ -783,30 +802,60 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
       ? `<div class="spend-invest card-lite"><div><b>${esc(t('spendInvestRow'))}</b><p class="muted small">${esc(t('spendInvestHint'))}</p></div><button class="small primary" data-fin="invest" id="spend-invest">${esc(t('investBtn'))}</button></div>` : '';
     const body = tab === 'spend' ? `${hint ? `<p class="spend-hint small">${esc(hint)}</p>` : ''}${invRow}<h3>${esc(t('spendNow'))}</h3><ul class="items" id="spend-list">${[...shown, ...houseRow].map(row).join('')}</ul>
         <details${more ? ' open' : ''} id="spend-more"><summary>${esc(t('spendMore', { n: sorted.length - shown.length + rest.length }))}</summary><ul class="items">${[...sorted.slice(8), ...rest].map(row).join('')}</ul></details>`
-      : tab === 'fin' ? `<div class="fin-btns sheet-fin"><button class="ghost" data-fin="invest">${esc(t('investBtn'))}</button><button class="ghost" data-fin="house">${esc(t('houseBtn'))}</button><button class="ghost" data-fin="rentals">${esc(ex('rentals'))}</button><button class="ghost" data-fin="autoPlan">${esc(ex('autoTitle'))}</button><button class="ghost" data-fin="loan">${esc(t('loanBtn'))}</button><button class="ghost" data-fin="annuity">${esc(t('annuityBtn'))}</button></div>`
+      : tab === 'fin' ? `<div class="finance-actions">
+          <section class="card-lite"><h3>${esc(ex('financeInvest'))}</h3><p class="muted small">${esc(ex('financeInvestNote'))}</p><div class="row"><button class="ghost" data-fin="invest">${esc(t('investBtn'))}</button><button class="ghost" data-fin="autoPlan">${esc(ex('autoTitle'))}</button></div></section>
+          <section class="card-lite"><h3>${esc(ex('financeHomes'))}</h3><p class="muted small">${esc(ex('financeHomesNote'))}</p><div class="row"><button class="ghost" data-fin="house">${esc(t('houseBtn'))}</button><button class="ghost" data-fin="rentals">${esc(ex('rentals'))}</button></div></section>
+          <section class="card-lite"><h3>${esc(ex('financeCommitments'))}</h3><div class="row"><button class="ghost" data-fin="loan">${esc(t('loanBtn'))}</button><button class="ghost" data-fin="annuity">${esc(t('annuityBtn'))}</button></div></section>
+        </div>`
       : `<div class="lifestyle">${LIFESTYLE.map((l) => seg(l.key, l.opts)).join('')}
         <p class="small">${esc(t('lsRoutines'))}</p>${auto ? `<p class="muted small" id="auto-habits">${esc(t('spendAutoOn'))}</p>` : ''}
         <div class="routines">${ROUTINES.map((id) => `<label><input type="checkbox" data-rt="${id}" ${(auto ? habits.includes(id) : ls['rt:' + id] === 'on') ? 'checked' : ''}${auto ? ' disabled' : ''}> ${esc(t(('it_' + id) as 'it_gym'))}</label>`).join('')}</div>
         <p class="muted small">${esc(t('lsNote'))}</p></div>`;
-    dlg.innerHTML = `<header class="sheet-head"><h2 class="serif">${esc(t(open ? 'spendInvTitle' : 'spendTitle'))}</h2><span class="muted small">${esc(t('spendPaused'))}</span></header>
-      <p class="spend-sum"><span>${esc(t('spendSavings'))} <b class="mono">${esc(money(s.econ.cash))}</b></span><span>${esc(t('spendIncome'))} <b class="mono">${esc(money(s.econ.incomeReal))}</b></span>${open ? `<span>${esc(t('bond'))} <b class="mono">${bondOf(s)}</b></span>` : ''}</p>
-      ${tabs}${body}
+    dlg.innerHTML = `<header class="sheet-head"><h2 class="serif" id="spend-sheet-title" tabindex="-1">${esc(open ? ex('financeDesk') : t('spendTitle'))}</h2><span class="muted small">${esc(t('spendPaused'))}</span></header>
+      <dl class="finance-metrics">
+        ${financeMetric(ex('cashOnHand'), money(dashboard.cash), 'ledger-cash')}
+        ${financeMetric(ex('lastYearNet'), last ? money(last.afterTaxIncome) : '—', 'ledger-net')}
+        ${financeMetric(ex('nextFixedCosts'), money(dashboard.estimated.annualFixedOutflows), 'ledger-fixed')}
+      </dl>
+      <details class="finance-method"><summary>${esc(ex('financeHow'))}</summary><p class="small muted">${esc(ex('financeMethod'))}</p>
+        <dl class="facts"><dt>${esc(ex('lastYearLiving'))}</dt><dd>${last ? esc(money(last.consumption)) : '—'}</dd><dt>${esc(ex('lastCashflow'))}</dt><dd>${last?.rentalCashflow == null ? '—' : esc(money(last.rentalCashflow))}</dd>
+        <dt>${esc(ex('netWorth'))}</dt><dd>${esc(money(dashboard.netWorth))}</dd><dt>${esc(t('bond'))}</dt><dd>${bondOf(s)}/100</dd></dl>
+      </details>
+      ${tabs}<div id="spend-tab-content">${body}</div>
       <div class="row"><button class="primary" id="spend-close">${esc(t('close'))}</button></div>`;
-    dlg.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; draw(); }));
+    const tabsNow = [...dlg.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    tabsNow.forEach((b, i) => {
+      b.id = 'spend-tab-' + b.dataset.tab;
+      b.setAttribute('aria-controls', 'spend-tab-content');
+      b.tabIndex = b.dataset.tab === tab ? 0 : -1;
+      b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; draw(true); });
+      b.addEventListener('keydown', (e) => {
+        const j = e.key === 'Home' ? 0 : e.key === 'End' ? tabsNow.length - 1
+          : e.key === 'ArrowRight' ? (i + 1) % tabsNow.length : e.key === 'ArrowLeft' ? (i + tabsNow.length - 1) % tabsNow.length : -1;
+        if (j >= 0) { e.preventDefault(); tabsNow[j]!.click(); }
+      });
+    });
+    const content = dlg.querySelector('#spend-tab-content');
+    if (open) { content?.setAttribute('role', 'tabpanel'); content?.setAttribute('aria-labelledby', 'spend-tab-' + tab); }
+    if (focusTab) dlg.querySelector<HTMLElement>('#spend-tab-' + tab)?.focus();
     dlg.querySelector('#spend-more')?.addEventListener('toggle', (e) => { more = (e.currentTarget as HTMLDetailsElement).open; });
     dlg.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => { decide({ t: 'buy', age: r.s.age, id: b.dataset.buy! }); toast(t('spendBought', { name: t(('it_' + b.dataset.buy) as 'it_gym') })); draw(); }));
     dlg.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((b) => b.addEventListener('click', () => { decide({ t: 'sell', age: r.s.age, id: b.dataset.sell! }); toast(t('spendSold', { name: t(('it_' + b.dataset.sell) as 'it_gym') })); draw(); }));
-    dlg.querySelector('[data-house]')?.addEventListener('click', () => { dlg.close(); housePanel(); });
-    const fin: Record<string, () => void> = { rentals: () => rentalSheet(), autoPlan: () => autoPlanSheet(), invest: () => investPanel(), house: () => housePanel(), loan: () => loanPanel(false), annuity: () => annuityPanel() };
-    dlg.querySelectorAll<HTMLButtonElement>('[data-fin]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.fin === 'rentals' || b.dataset.fin === 'autoPlan') dlg.addEventListener('close', fin[b.dataset.fin!]!, { once: true });
-      dlg.close(); if (b.dataset.fin !== 'rentals' && b.dataset.fin !== 'autoPlan') fin[b.dataset.fin!]!(); }));
+    const nextSheet = (fn: () => void) => { dlg.addEventListener('close', fn, { once: true }); dlg.close(); };
+    dlg.querySelector('[data-house]')?.addEventListener('click', () => nextSheet(housePanel));
+    const fin: Record<string, () => void> = { rentals: () => rentalSheet(true), autoPlan: () => autoPlanSheet(), invest: () => investPanel(), house: () => housePanel(), loan: () => loanPanel(false), annuity: () => annuityPanel() };
+    dlg.querySelectorAll<HTMLButtonElement>('[data-fin]').forEach((b) => b.addEventListener('click', () => nextSheet(fin[b.dataset.fin!]!)));
     dlg.querySelectorAll<HTMLButtonElement>('[data-ls]').forEach((b) => b.addEventListener('click', () => { decide({ t: 'life', age: r.s.age, key: b.dataset.ls!, value: b.dataset.v! }); draw(); }));
     dlg.querySelectorAll<HTMLInputElement>('[data-rt]').forEach((c) => c.addEventListener('change', () => { decide({ t: 'life', age: r.s.age, key: 'rt:' + c.dataset.rt!, value: c.checked ? 'on' : 'off' }); }));
     dlg.querySelector('#spend-close')!.addEventListener('click', () => dlg.close());
   };
   draw();
-  dlg.addEventListener('close', () => { dlg.remove(); if (wasRunning && run) { run.paused = false; syncPause(); } });
-  root.appendChild(dlg); dlg.showModal();
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (run === r && wasRunning) { r.paused = false; r.last = performance.now(); syncPause(); }
+    if (origin instanceof HTMLElement && origin.isConnected) origin.focus();
+  });
+  root.appendChild(dlg); dlg.showModal(); dlg.querySelector<HTMLElement>('h2')?.focus();
 }
 // ---------- batch 2 P12 same-second companions (computed once per life, read live by calendar year)
 let peers: LifeState[] = [];
@@ -1417,14 +1466,29 @@ function expansionSheet(id: string, title: string, body: (dlg: HTMLDialogElement
   root.append(dlg); body(dlg); dlg.showModal(); dlg.querySelector<HTMLElement>('h2')?.focus();
 }
 
-function rentalSheet(): void {
+function financeMetric(label: string, value: string, id?: string): string {
+  return `<div${id ? ` id="${esc(id)}"` : ''}><dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd></div>`;
+}
+const runwayMonths = (n?: number): string => n == null ? '—' : ex('reserveMonthsValue', { n: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(n) });
+
+function rentalSheet(fromFinance = false): void {
   const r = run!; let term: 0 | 20 | 30 = 30; let management: 'self' | 'agent' = 'self'; let sellId: string | null = null;
   expansionSheet('rental-sheet', ex('rentals'), (dlg) => {
     const el = dlg.querySelector<HTMLElement>('.expansion-body')!;
+    if (fromFinance) {
+      const back = document.createElement('button');
+      back.type = 'button'; back.className = 'ghost'; back.id = 'back-finance';
+      back.textContent = ex('financeBack');
+      back.onclick = () => { dlg.addEventListener('close', () => spendSheet('fin'), { once: true }); dlg.close(); };
+      dlg.querySelector('[data-exp-close]')?.before(back);
+    }
     const draw = (focus?: string) => {
       const s = r.s;
       const rentals = s.rentals ?? [];
       const h = rentalQuote(bundle(), s, term, management);
+      const reserve = rentalReserve(financeDashboard(bundle(), s), h);
+      const market = bundle().markets;
+      const equity = market && !s.house && (['eqWorld', 'eqHome'] as const).find(asset => available(market, asset, s.cur, s.born.year + s.age, s.age).ok);
       const card = rentals.map((p, index) => `<article class="card-lite rental-unit">
         <h3>${esc(ex('rentals'))} ${index + 1} · ${esc(nameOf(p.country))}</h3>
         <dl class="facts"><dt>${esc(t('houseValue'))}</dt><dd>${esc(money(p.value))}</dd>
@@ -1446,17 +1510,38 @@ function rentalSheet(): void {
         </select></label>
         <label for="rental-management">${esc(ex('management'))} <select id="rental-management"><option value="self"${management === 'self' ? ' selected' : ''}>${esc(ex('self'))}</option><option value="agent"${management === 'agent' ? ' selected' : ''}>${esc(ex('agent'))}</option></select></label></div>
         <p class="small muted">${esc(ex('agentNote'))}</p>
+        <dl class="finance-metrics rental-metrics">
+          ${financeMetric(ex('cashAfterBuy'), money(reserve.cashAfterDown), 'rental-cash-after')}
+          ${financeMetric(ex('reserveMonths'), runwayMonths(reserve.reserveMonths), 'rental-reserve-months')}
+          ${financeMetric(ex('cashflow'), money(h.cashflow), 'rental-normal')}
+          ${financeMetric(ex('stressShort'), money(h.stressCashflow), 'rental-stress')}
+        </dl><p class="small muted">${esc(ex('reserveMethod'))}</p>
+        <details class="finance-method"><summary>${esc(ex('financeHow'))}</summary>
         <dl class="facts"><dt>${esc(t('housePrice'))}</dt><dd>${esc(money(h.price))}${h.est ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
         <dt>${esc(h.loan && h.price ? ex('rentalDown', { pct: Math.round(100 * h.down / h.price) }) : ex('cashPurchase'))}</dt><dd>${esc(money(h.down))}</dd>
         <dt>${esc(t('yearPay'))}</dt><dd>${esc(money(h.pmt))}</dd>${term ? `<dt>${esc(t('needIncome'))}</dt><dd>${esc(money(h.needIncome))}</dd>` : ''}
         <dt>${esc(ex('expectedRent'))}</dt><dd>${esc(money(h.gross))}</dd><dt>${esc(ex('operatingNet'))}</dt><dd>${esc(money(h.net))}</dd>
         <dt>${esc(ex('cashflow'))}</dt><dd>${esc(money(h.cashflow))}</dd>
-        <dt>${esc(ex('stress'))}</dt><dd>${esc(money(h.stressCashflow))}</dd></dl>
+        <dt>${esc(ex('stress'))}</dt><dd>${esc(money(h.stressCashflow))}</dd></dl></details>
         ${h.ok ? '' : `<p class="warn">${esc(h.why === 'owned' ? ex('limit') : (whyText(h.why) || ex('gate')))}</p>`}
-        <button type="button" class="primary" id="rental-buy"${h.ok ? '' : ' disabled'}>${esc(ex('buyRental'))}</button></article>`;
+        <div class="row"><button type="button" class="primary" id="rental-buy"${h.ok ? '' : ' disabled'}>${esc(ex('buyRental'))}</button>
+        <button type="button" class="ghost" id="rental-preview"${h.ok ? '' : ' disabled'}>${esc(ex('comparePaths'))}</button>
+        ${equity ? `<button type="button" class="ghost" id="rental-vs-equity"${h.ok ? '' : ' disabled'}>${esc(ex('compareEquity'))}</button>` : ''}</div>
+        <div id="rental-comparison" aria-live="polite"></div></article>`;
       el.querySelector<HTMLSelectElement>('#rental-term')!.onchange = (e) => { term = Number((e.target as HTMLSelectElement).value) as typeof term; draw('#rental-term'); };
       el.querySelector<HTMLSelectElement>('#rental-management')!.onchange = (e) => { management = (e.target as HTMLSelectElement).value as typeof management; draw('#rental-management'); };
       el.querySelector<HTMLButtonElement>('#rental-buy')!.onclick = () => { decide({ t: 'buyRental', age: r.s.age, term, management }); draw('#rental-buy'); };
+      el.querySelector<HTMLButtonElement>('#rental-preview')!.onclick = () => {
+        const action = { t: 'buyRental', age: s.age, term, management } as const;
+        el.querySelector<HTMLElement>('#rental-comparison')!.innerHTML = forkResultHtml(compareLiveFork(bundle(), s, action, null, contentEvents), ex('buyRental'), ex('skipPurchase'));
+      };
+      el.querySelector<HTMLButtonElement>('#rental-vs-equity')?.addEventListener('click', () => {
+        if (!equity) return;
+        const action = { t: 'buyRental', age: s.age, term, management } as const;
+        const result = compareRentalInvestment(bundle(), s, action, equity, contentEvents);
+        el.querySelector<HTMLElement>('#rental-comparison')!.innerHTML = forkResultHtml(result, ex('buyRental'), ex('rentAndEquity')) +
+          `<p class="small muted">${esc(ex('equityScenario', { asset: t(ASSET_LABEL[equity]) }))}</p>`;
+      });
       el.querySelectorAll<HTMLSelectElement>('[data-manage]').forEach((x) => { x.onchange = () => {
         decide({ t: 'manageRental', age: r.s.age, id: x.dataset.manage!, management: x.value as typeof management }); draw('#' + x.id);
       }; });
@@ -1512,10 +1597,12 @@ function renderAutoProposals(): void {
   el.dataset.proposals = key;
   el.innerHTML = `<h2 class="serif">${esc(ex('pending'))}</h2>
     ${proposals.map((p) => `<article class="card-lite"><h3>${esc(ex(p.kind === 'job' ? 'jobOffer' : 'buyRental'))}</h3>
-      ${p.kind === 'job' ? `<p>${esc(p.occ && occById(p.occ) ? occN(p.occ) : ex('sameRole'))}</p><dl class="facts"><dt>${esc(ex('oldWage'))}</dt><dd>${esc(money(p.currentWage))}</dd><dt>${esc(ex('newWage'))}</dt><dd>${esc(money(p.wage))}</dd></dl>`
+      ${p.kind === 'job' ? `<p>${esc(p.occ && occById(p.occ) ? occN(p.occ) : ex('sameRole'))}</p>
+        <dl class="finance-metrics">${financeMetric(ex('oldWage'), money(p.currentWage))}${financeMetric(ex('newWage'), money(p.wage))}${financeMetric(ex('wageChange'), money(p.wage - p.currentWage), 'offer-wage-change')}</dl>
+        <p class="small muted">${esc(ex(p.improvedConditions ? 'jobConditions' : 'jobTimeUnknown'))}</p>`
         : `<dl class="facts"><dt>${esc(t('housePrice'))}</dt><dd>${esc(money(p.price))}</dd><dt>${esc(p.price ? ex('rentalDown', { pct: Math.round(100 * p.down / p.price) }) : ex('cashPurchase'))}</dt><dd>${esc(money(p.down))}</dd><dt>${esc(ex('cashflow'))}</dt><dd>${esc(money(p.cashflow))}</dd><dt>${esc(ex('stress'))}</dt><dd>${esc(money(p.stressCashflow))}</dd></dl>`}
       <div class="row"><button class="primary" data-ap-id="${p.id}" data-ap-accept="yes">${esc(ex('approve'))}</button>
-      <button data-ap-id="${p.id}" data-ap-accept="no">${esc(ex('decline'))}</button><button class="ghost" data-ap-compare="${p.id}">${esc(ex('fork'))}</button></div></article>`).join('')}`;
+      <button data-ap-id="${p.id}" data-ap-accept="no">${esc(ex('decline'))}</button><button class="ghost" data-ap-compare="${p.id}">${esc(ex('comparePaths'))}</button></div></article>`).join('')}`;
   el.querySelectorAll<HTMLButtonElement>('[data-ap-compare]').forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.apCompare as 'job' | 'rental';

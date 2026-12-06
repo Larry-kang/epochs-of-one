@@ -9,6 +9,216 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"xp_compareEquity": [
+"比較租屋＋買股",
+"Compare renting and equities",
+"賃貸＋株式と比較",
+"월세＋주식과 비교",
+"So với đi thuê và mua cổ phiếu"
+],
+"xp_rentAndEquity": [
+"繼續租屋＋買股",
+"Keep renting and invest",
+"賃貸を続けて株式投資",
+"계속 임차하며 주식 투자",
+"Tiếp tục thuê và đầu tư"
+],
+"xp_equityScenario": [
+"比較用假設：不買出租房，將 65% 可投資組合目標配到「{asset}」；不是投資建議。",
+"Scenario assumption: skip the rental purchase and target 65% in {asset}. This is not investment advice.",
+"比較条件：賃貸物件を買わず、投資資産の目標を「{asset}」65%に設定。投資の推奨ではありません。",
+"비교 가정: 임대 주택을 사지 않고 “{asset}” 목표 비중을 65%로 설정합니다. 투자 조언이 아닙니다.",
+"Giả định: không mua nhà cho thuê, đặt tỷ trọng {asset} ở mức 65%. Không phải lời khuyên đầu tư."
+],
+"xp_lifeIdentity": [
+"角色與狀態",
+"Character and status",
+"人物と状態",
+"인물과 상태",
+"Nhân vật và trạng thái"
+],
+"xp_lifeContext": [
+"家人與世界",
+"Family and world",
+"家族と世界",
+"가족과 세계",
+"Gia đình và thế giới"
+],
+"xp_yearDesk": [
+"今年要做什麼",
+"This year",
+"今年の予定",
+"올해 할 일",
+"Năm nay"
+],
+"xp_yearDecisions": [
+"{n} 項待決定",
+"{n} pending decisions",
+"未決定 {n} 件",
+"결정 대기 {n}건",
+"{n} quyết định đang chờ"
+],
+"xp_yearNoDecision": [
+"沒有待確認的提案",
+"No pending proposals",
+"確認待ちの提案はありません",
+"확인할 제안 없음",
+"Không có đề xuất đang chờ"
+],
+"xp_financeDesk": [
+"花錢・投資總覽",
+"Spending & investment overview",
+"支出と投資の概要",
+"지출과 투자 개요",
+"Tổng quan chi tiêu và đầu tư"
+],
+"xp_financeInvest": [
+"投資與自動配置",
+"Investment and autopilot",
+"投資と自動運用",
+"투자와 자동 운용",
+"Đầu tư và tự động"
+],
+"xp_financeInvestNote": [
+"決定要持有什麼，或交由年度計畫。",
+"Choose what to hold or delegate to annual planning.",
+"保有資産を選ぶか、年間計画に任せます。",
+"보유 자산을 선택하거나 연간 계획에 맡깁니다.",
+"Chọn tài sản hoặc giao cho kế hoạch năm."
+],
+"xp_financeHomes": [
+"自住與出租",
+"Home and rentals",
+"自宅と賃貸物件",
+"자가와 임대",
+"Nhà ở và cho thuê"
+],
+"xp_financeHomesNote": [
+"自住房和出租房分開，出租房不會抵掉自己的租金。",
+"Home and rentals are separate. Rentals do not waive your own rent.",
+"自宅と賃貸物件は別です。自分の家賃は免除されません。",
+"자가와 임대는 별개입니다. 본인 월세는 그대로입니다.",
+"Nhà ở và nhà cho thuê riêng biệt. Bạn vẫn trả tiền thuê của mình."
+],
+"xp_financeCommitments": [
+"信貸與年金",
+"Loans and annuity",
+"ローンと年金",
+"대출과 연금",
+"Tín dụng và niên kim"
+],
+"xp_cashOnHand": [
+"手上現金",
+"Cash on hand",
+"手元の現金",
+"보유 현금",
+"Tiền mặt"
+],
+"xp_lastYearNet": [
+"去年稅後收入（不含收租）",
+"Last year after-tax income (excl. rentals)",
+"前年の税引後収入（家賃収入除く）",
+"지난해 세후 소득 (임대 제외)",
+"Thu nhập sau thuế năm trước (không gồm tiền cho thuê)"
+],
+"xp_nextFixedCosts": [
+"預估來年固定支出",
+"Estimated next-year fixed costs",
+"翌年の固定支出（推計）",
+"내년 고정 지출 추정",
+"Chi cố định năm tới (ước tính)"
+],
+"xp_financeHow": [
+"怎麼算？",
+"How is this calculated?",
+"計算方法",
+"계산 방법",
+"Cách tính"
+],
+"xp_financeMethod": [
+"固定支出是依現有條件估算的還款與出租房營運成本，不含日常生活費。去年數字取自最近一筆年度結算。",
+"Fixed costs estimate current debt payments and rental operating expenses, excluding living costs. Last-year figures come from the last settled year.",
+"固定支出は現在の返済額と賃貸の運営費。生活費を含みません。前年の金額は直近の確定年度です。",
+"고정 지출은 현재 기준 상환과 임대 운영비이며 생활비는 제외합니다. 지난해 수치는 마지막 정산을 사용합니다.",
+"Chi cố định gồm trả nợ và vận hành nhà cho thuê, không gồm sinh hoạt. Số liệu lấy từ kỳ quyết toán gần nhất."
+],
+"xp_lastYearLiving": [
+"去年生活支出（含自付房租）",
+"Last-year living costs (including your rent)",
+"前年の生活費（自身の家賃含む）",
+"지난해 생활비 (본인 월세 포함)",
+"Sinh hoạt năm trước (gồm tiền thuê của bạn)"
+],
+"xp_financeBack": [
+"回財務總覽",
+"Back to finance overview",
+"財務の概要に戻る",
+"재무 개요로 돌아가기",
+"Về tổng quan tài chính"
+],
+"xp_cashAfterBuy": [
+"付完頭期款後現金",
+"Cash after purchase",
+"購入後の現金",
+"구매 후 현금",
+"Tiền mặt sau khi mua"
+],
+"xp_reserveMonths": [
+"購後現金可支撐",
+"Cash runway after purchase",
+"購入後に暮らせる目安",
+"구매 후 생활 가능 기간",
+"Tiền còn đủ dùng"
+],
+"xp_reserveMonthsValue": [
+"約 {n} 個月",
+"About {n} months",
+"約 {n} か月",
+"약 {n}개월",
+"Khoảng {n} tháng"
+],
+"xp_reserveMethod": [
+"以去年生活支出、現有還款與這間房的還款及營運費估算；不先把未來租金當成可用現金。",
+"Estimate using last-year living costs and existing and new debt and operating costs. Future rent is not counted as available cash.",
+"前年の生活費と現在・新規の返済および運営費から推計。将来の家賃は現金に含めません。",
+"지난해 생활비와 기존·신규 상환 및 운영비 기준. 미래 임대료는 보유 현금에 포함하지 않습니다.",
+"Ước tính từ sinh hoạt năm trước, trả nợ và vận hành. Không tính tiền thuê tương lai là tiền mặt."
+],
+"xp_stressShort": [
+"空置加升息後年現金流",
+"Annual cash flow under vacancy and rate stress",
+"空室と金利上昇時の年間収支",
+"공실·금리 상승 시 연간 현금 흐름",
+"Dòng tiền năm khi trống và lãi suất tăng"
+],
+"xp_comparePaths": [
+"比較兩條路",
+"Compare both paths",
+"2つの道を比較",
+"두 가지 선택 비교",
+"So sánh hai hướng đi"
+],
+"xp_wageChange": [
+"估計年薪差額",
+"Estimated annual pay difference",
+"推定年収差",
+"예상 연봉 차이",
+"Chênh lệch thu nhập năm ước tính"
+],
+"xp_jobConditions": [
+"預估工作條件較好，但沒有可比較的通勤或工時數字。",
+"Working conditions are estimated to improve; there are no comparable commute or work-hour figures.",
+"労働条件は改善の見込み。通勤時間や労働時間の比較値はありません。",
+"근무 조건 개선 예상. 통근 시간이나 근무 시간 비교 수치는 없습니다.",
+"Điều kiện làm việc có thể tốt hơn; chưa có số liệu so sánh đi lại hay giờ làm."
+],
+"xp_jobTimeUnknown": [
+"本提案沒有通勤或家庭時間的估計。",
+"This offer does not estimate commute or family time.",
+"通勤や家族との時間は推計していません。",
+"통근이나 가족 시간은 추정하지 않았습니다.",
+"Đề xuất này không ước tính thời gian đi lại hay dành cho gia đình."
+],
 "xp_rentalDown": [
 "頭期款（{pct}%）",
 "Down payment ({pct}%)",
