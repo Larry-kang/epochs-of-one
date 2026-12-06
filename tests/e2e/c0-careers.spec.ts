@@ -41,6 +41,7 @@ for (const [name, vp] of VPS) {
     for (const l of labels) expect(l).not.toMatch(/^[a-z_]+$/);
     await page.screenshot({ path: `shots/c0/career-card-${name}.png` });
     await page.locator('#choice button.opt').first().click();
+    if (name === 'm390') await page.locator('.identity-fold > summary').click();
     await answerUntil(page, '#id-job');
     await expect(page.locator('#id-job')).toBeVisible({ timeout: 30000 });
     await expect(page.locator('#log')).toContainText('第一份工作', { timeout: 30000 });

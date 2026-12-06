@@ -8,6 +8,7 @@ for (const lang of ['en', 'vi'] as const) for (const width of [1280, 390]) {
     await page.addInitScript((l) => localStorage.setItem('epochs.lang.v1', l), lang);
     await toBirth(page, `v0131-stats-${lang}-${width}`);
     await page.locator('#begin').click();
+    if (width === 390) await page.locator('.identity-fold > summary').click();
     await page.locator('.stat').first().waitFor();
     const overlaps = await page.locator('.stat').evaluateAll((rows) => rows.map((row) => {
       const label = row.firstElementChild as HTMLElement; const bar = label.nextElementSibling as HTMLElement;
