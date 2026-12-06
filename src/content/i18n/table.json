@@ -9,6 +9,461 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"xp_route": [
+"投資偏好",
+"Investment preference",
+null,
+null,
+null
+],
+"xp_route_defensive": [
+"現金防守",
+"Cash-first",
+null,
+null,
+null
+],
+"xp_route_equity": [
+"股票累積",
+"Equity growth",
+null,
+null,
+null
+],
+"xp_route_rental": [
+"收租累積",
+"Rental income",
+null,
+null,
+null
+],
+"xp_sameRole": [
+"同類型職務",
+"Same line of work",
+null,
+null,
+null
+],
+"xp_rentals": [
+"出租房",
+"Rental properties",
+null,
+null,
+null
+],
+"xp_rentalIntro": [
+"自住房另計。每間出租房有自己的租金、支出和房貸；有出租房不代表自己不用繳房租。",
+"Your own home is separate. Each rental tracks its own rent, costs, and mortgage; owning one does not replace your own rent.",
+null,
+null,
+null
+],
+"xp_noRental": [
+"目前沒有出租房。",
+"You do not own any rentals yet.",
+null,
+null,
+null
+],
+"xp_buyRental": [
+"買入出租房",
+"Buy rental property",
+null,
+null,
+null
+],
+"xp_sellRental": [
+"賣出這間房",
+"Sell this property",
+null,
+null,
+null
+],
+"xp_sellAsk": [
+"確定出售？賣出後會先扣除交易成本與房貸。",
+"Sell this property? Selling costs and the mortgage are deducted first.",
+null,
+null,
+null
+],
+"xp_management": [
+"管理方式",
+"Management",
+null,
+null,
+null
+],
+"xp_self": [
+"自行管理",
+"Self-managed",
+null,
+null,
+null
+],
+"xp_agent": [
+"委託代管",
+"Managed by an agent",
+null,
+null,
+null
+],
+"xp_agentNote": [
+"自行管理不用付代管費，但較耗時間；委託代管會扣費，能降低空置與管理負擔。",
+"Self-management avoids a fee but takes time. An agent costs money but reduces vacancies and management burden.",
+null,
+null,
+null
+],
+"xp_cashPurchase": [
+"現金買入",
+"Buy with cash",
+null,
+null,
+null
+],
+"xp_expectedRent": [
+"預估年租金（扣空置）",
+"Expected annual rent after vacancy",
+null,
+null,
+null
+],
+"xp_operatingNet": [
+"年營運淨收入",
+"Annual net operating income",
+null,
+null,
+null
+],
+"xp_cashflow": [
+"年現金流（扣房貸）",
+"Annual cash flow after mortgage",
+null,
+null,
+null
+],
+"xp_lastCashflow": [
+"上期實際現金流",
+"Last actual cash flow",
+null,
+null,
+null
+],
+"xp_stress": [
+"少租 2 個月且升息 2 個百分點",
+"Stress: 2 fewer months rented and rates +2 points",
+null,
+null,
+null
+],
+"xp_gate": [
+"不符合購買條件",
+"Purchase criteria not met",
+null,
+null,
+null
+],
+"xp_limit": [
+"已達出租房數量上限。",
+"Rental property limit reached.",
+null,
+null,
+null
+],
+"xp_estate": [
+"房屋淨值",
+"Property equity",
+null,
+null,
+null
+],
+"xp_autoTitle": [
+"自動人生設定",
+"Autopilot settings",
+null,
+null,
+null
+],
+"xp_autoIntro": [
+"啟用後，角色會依風險偏好、財務、工作與家庭狀況做年度計畫。原本的自動抉擇可獨立使用。",
+"The character makes an annual plan based on preferences, finances, work and family. Classic auto-choices can be used independently.",
+null,
+null,
+null
+],
+"xp_autoPlan": [
+"啟用年度計畫",
+"Enable annual planning",
+null,
+null,
+null
+],
+"xp_autoInvest": [
+"自動投資",
+"Auto-invest",
+null,
+null,
+null
+],
+"xp_autoCareer": [
+"自動尋職",
+"Auto job search",
+null,
+null,
+null
+],
+"xp_autoLifestyle": [
+"自動生活習慣",
+"Auto habits",
+null,
+null,
+null
+],
+"xp_autoRental": [
+"允許自動買出租房",
+"Allow automated rental purchases",
+null,
+null,
+null
+],
+"xp_autoApprovalBuy": [
+"買出租房前先問我",
+"Ask before buying a rental",
+null,
+null,
+null
+],
+"xp_autoApprovalJob": [
+"接受轉職前先問我",
+"Ask before accepting a job",
+null,
+null,
+null
+],
+"xp_autoControl": [
+"投資配置控制",
+"Investment control",
+null,
+null,
+null
+],
+"xp_handBack": [
+"把投資交還自動",
+"Return investments to autopilot",
+null,
+null,
+null
+],
+"xp_manualInvest": [
+"目前由玩家控制配置。",
+"You currently control the allocation.",
+null,
+null,
+null
+],
+"xp_investDelegated": [
+"未手動接管。年度計畫會在投資開啟時執行。",
+"Annual planning controls the allocation when auto-invest is on.",
+null,
+null,
+null
+],
+"xp_routines": [
+"逐項安排",
+"Habit overrides",
+null,
+null,
+null
+],
+"xp_followAuto": [
+"自動判斷",
+"Let autopilot decide",
+null,
+null,
+null
+],
+"xp_forceOn": [
+"符合條件時安排",
+"Schedule when eligible",
+null,
+null,
+null
+],
+"xp_forceOff": [
+"不要安排",
+"Never schedule",
+null,
+null,
+null
+],
+"xp_familyDinner": [
+"跟家人吃晚餐",
+"Family dinner",
+null,
+null,
+null
+],
+"xp_familyAtHome": [
+"在家一起吃飯",
+"Eat together at home",
+null,
+null,
+null
+],
+"xp_coach": [
+"上教練課",
+"Coaching sessions",
+null,
+null,
+null
+],
+"xp_pending": [
+"需要你決定",
+"Your decision is needed",
+null,
+null,
+null
+],
+"xp_jobOffer": [
+"接受這個工作機會？",
+"Take this job offer?",
+null,
+null,
+null
+],
+"xp_newWage": [
+"新工作預估年薪",
+"Estimated new annual pay",
+null,
+null,
+null
+],
+"xp_oldWage": [
+"目前年薪",
+"Current annual pay",
+null,
+null,
+null
+],
+"xp_approve": [
+"同意",
+"Accept",
+null,
+null,
+null
+],
+"xp_decline": [
+"略過",
+"Decline",
+null,
+null,
+null
+],
+"xp_fork": [
+"比較人生分岔",
+"Compare life branches",
+null,
+null,
+null
+],
+"xp_forkIntro": [
+"從同一段人生的決定試另一條路，比較不會寫入你的存檔。",
+"Try a different choice in the same life. This comparison is not written to your save.",
+null,
+null,
+null
+],
+"xp_noFork": [
+"還沒有可比較的重大決定。",
+"No eligible turning points yet.",
+null,
+null,
+null
+],
+"xp_original": [
+"原本路線",
+"Original path",
+null,
+null,
+null
+],
+"xp_alternative": [
+"替代路線",
+"Alternative path",
+null,
+null,
+null
+],
+"xp_skipPurchase": [
+"不買出租房",
+"Skip the rental purchase",
+null,
+null,
+null
+],
+"xp_comparison": [
+"開始比較",
+"Compare",
+null,
+null,
+null
+],
+"xp_forkEarlyDeath": [
+"至少一條路線在十年內結束；兩邊都以較早一方的最後年齡比較。",
+"At least one path ends within 10 years; both are compared at the earlier final age.",
+null,
+null,
+null
+],
+"xp_forkFailure": [
+"這個決定暫時無法比較。",
+"This decision cannot be compared.",
+null,
+null,
+null
+],
+"xp_forkDecision": [
+"分岔決定",
+"Turning point",
+null,
+null,
+null
+],
+"xp_atAge": [
+"比較年齡",
+"Comparison age",
+null,
+null,
+null
+],
+"xp_netWorth": [
+"淨資產",
+"Net worth",
+null,
+null,
+null
+],
+"it_familyDinner": [
+"和家人吃晚餐",
+"Family dinner",
+"家族と夕食",
+"가족과 저녁 식사",
+"Ăn tối cùng gia đình"
+],
+"it_familyAtHome": [
+"在家一起吃飯",
+"Eat together at home",
+"家で一緒に食べる",
+"집에서 함께 식사",
+"Cùng ăn cơm tại nhà"
+],
+"it_coachCourse": [
+"上教練課",
+"Coaching sessions",
+"トレーナーのレッスン",
+"코칭 수업",
+"Học với huấn luyện viên"
+],
 "tagline": [
 "用公開的人口與經濟資料，翻開一本隨機的人生帳本。",
 "Open a random ledger of a life, written from public population and economic data.",
@@ -5506,6 +5961,83 @@ null
 ]
 },
 "events": {
+"rentalPaymentMissed": [
+"出租房 {id} 的房貸未繳足。",
+"The mortgage on rental {id} was not paid in full.",
+"賃貸物件 {id} のローンを全額支払えなかった。",
+"임대 주택 {id}의 대출금을 전액 납부하지 못했다.",
+null
+],
+"rentalForeclosure": [
+"出租房 {id} 被處分，賣出扣款後為 {amount}。",
+"Rental {id} was foreclosed; net proceeds: {amount}.",
+"賃貸物件 {id} が処分された。精算額：{amount}。",
+"임대 주택 {id}가 처분됐다. 정산액: {amount}.",
+null
+],
+"autoJobSearch": [
+"角色今年主動找工作；符合條件的提案：{offers}。",
+"The character looked for work; suitable offers: {offers}.",
+"今年は仕事を探した。条件に合う求人：{offers} 件。",
+"올해 구직을 했다. 조건에 맞는 제안: {offers}건.",
+null
+],
+"autoJobAccepted": [
+"角色接受了新的工作機會（估計薪資變化 {pct}%）。",
+"The character accepted a new job (estimated pay change: {pct}%).",
+"新しい仕事を引き受けた（推定給与変化：{pct}%）。",
+"새 일자리를 수락했다 (예상 급여 변화: {pct}%).",
+null
+],
+"autoJobDeclined": [
+"角色沒接下這個工作機會。",
+"The character turned down the job offer.",
+"この求人は見送った。",
+"이 일자리 제안을 거절했다.",
+null
+],
+"autoRentalAccepted": [
+"角色購入出租房，價格 {price}。",
+"The character bought a rental property for {price}.",
+"賃貸物件を {price} で購入した。",
+"임대 주택을 {price}에 구입했다.",
+null
+],
+"autoRentalDeclined": [
+"角色略過買出租房的提案。",
+"The character declined the rental purchase.",
+"賃貸物件の購入は見送った。",
+"임대 주택 매입을 보류했다.",
+null
+],
+"autoRentalSkipped": [
+"這次先不買出租房，財務門檻未通過。",
+"The rental purchase did not pass financial checks.",
+"財務条件を満たさないため、賃貸物件は買わなかった。",
+"재무 조건을 충족하지 못해 임대 주택을 사지 않았다.",
+null
+],
+"rt_familyDinner": [
+"安排和家人吃晚餐，花了 {amount}。",
+"Planned a family dinner routine and spent {amount}.",
+"家族と夕食をとり、{amount} を使った。",
+"가족과 저녁을 먹고 {amount}을 썼다.",
+null
+],
+"rt_familyAtHome": [
+"安排在家和家人一起吃飯。",
+"Made time to eat together at home.",
+"家族と家で食事をする時間を作った。",
+"가족과 집에서 함께 식사할 시간을 냈다.",
+null
+],
+"rt_coachCourse": [
+"上了教練課，花了 {amount}。",
+"Attended coaching sessions and spent {amount}.",
+"トレーナーのレッスンを受け、{amount} を使った。",
+"코칭 수업을 받고 {amount}을 썼다.",
+null
+],
 "study_prize": [
 "期末成績單上多了一張獎狀。你偷偷把它貼在書桌前。",
 "Your report card came with a certificate. You quietly taped it above your desk.",

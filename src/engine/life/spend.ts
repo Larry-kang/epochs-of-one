@@ -7,7 +7,7 @@ import type { DataBundle } from './sim.ts';
 import { incomeDist } from './sim.ts';
 
 type Fx = Partial<Record<keyof Stats, number>>;
-export type Need = 'spouse' | 'kids' | 'parents' | 'owner' | 'renter' | 'working' | 'retired';
+export type Need = 'spouse' | 'kids' | 'parents' | 'family' | 'owner' | 'renter' | 'working' | 'retired';
 /** [id, ageFrom, ageTo, price × mean income, stat chips, cooldown years (0 = once per life), needs] */
 type Row = [string, number, number, number, Fx, number, Need[]?];
 const R: Row[] = [
@@ -27,10 +27,11 @@ const R: Row[] = [
   ['camera', 16, 85, 0.06, { happy: 3, smart: 1 }, 5], ['instrument', 12, 85, 0.05, { happy: 3, smart: 1 }, 10], ['artClass', 10, 95, 0.03, { happy: 2, smart: 1 }, 2],
   ['collection', 30, 95, 0.05, { happy: 2 }, 3],
   // health
-  ['gym', 16, 90, 0.03, { health: 3 }, 1], ['checkup', 30, 100, 0.02, { health: 2 }, 2], ['dental', 18, 100, 0.02, { health: 2 }, 3],
+  ['gym', 16, 90, 0.03, { health: 3 }, 1], ['coachCourse', 18, 85, 0.04, { health: 4, happy: 1 }, 2], ['checkup', 30, 100, 0.02, { health: 2 }, 2], ['dental', 18, 100, 0.02, { health: 2 }, 3],
   ['laser', 22, 55, 0.08, { health: 2, happy: 2 }, 0], ['therapy', 16, 100, 0.05, { happy: 4 }, 2], ['hearingAid', 65, 110, 0.05, { health: 1, social: 2 }, 0],
   ['scooter', 75, 110, 0.1, { happy: 2 }, 0],
   // love & family
+  ['familyDinner', 18, 105, 0.015, { happy: 2 }, 1, ['family']], ['familyAtHome', 18, 105, 0, { happy: 1 }, 1, ['family']],
   ['banquet', 20, 70, 0.5, { social: 5, happy: 5 }, 0, ['spouse']], ['honeymoon', 20, 75, 0.2, { happy: 6 }, 0, ['spouse']], ['anniversary', 20, 100, 0.02, { happy: 2 }, 1, ['spouse']],
   ['eduFund', 22, 70, 0.2, { happy: 2 }, 5, ['kids']], ['familyPhoto', 22, 100, 0.01, { happy: 2 }, 3, ['kids']], ['pet', 8, 85, 0.03, { happy: 5 }, 12],
   ['giftParents', 16, 80, 0.03, { social: 2, happy: 2 }, 1, ['parents']], ['tripParents', 20, 80, 0.1, { happy: 4, social: 2 }, 4, ['parents']],
@@ -48,11 +49,11 @@ export type Kind = 'item' | 'spend' | 'other';
 export type Cat = 'item' | 'family' | 'health' | 'learn' | 'give' | 'home' | 'fun' | 'other';
 /** v0.8.0: owned things (can be sold) need cash ≥ minCash × price, not just the price */
 const OWNED: Record<string, number> = { phone: 2, laptop: 2, motorbike: 2, car: 2.5, house: 1 };
-const SPEND = ['dining', 'tripHome', 'tripAbroad', 'gift', 'allowance', 'checkup', 'onlineCourse', 'donateSmall', 'concert', 'spa', 'cruise', 'giftParents', 'tripParents', 'languageCourse', 'donateBig', 'anniversary'];
+const SPEND = ['familyDinner', 'familyAtHome', 'coachCourse', 'dining', 'tripHome', 'tripAbroad', 'gift', 'allowance', 'checkup', 'onlineCourse', 'donateSmall', 'concert', 'spa', 'cruise', 'giftParents', 'tripParents', 'languageCourse', 'donateBig', 'anniversary'];
 const CATS: Record<Cat, string[]> = {
   item: ['phone', 'laptop', 'motorbike', 'car', 'house', 'ebike', 'bike', 'scooter', 'license'],
-  family: ['allowance', 'gift', 'giftParents', 'tripParents', 'parentsCare', 'anniversary', 'familyPhoto', 'eduFund', 'banquet', 'honeymoon', 'pet', 'callFriend'],
-  health: ['gym', 'checkup', 'dental', 'laser', 'therapy', 'hearingAid', 'parkWalk', 'sportsClub'],
+  family: ['familyDinner', 'familyAtHome', 'allowance', 'gift', 'giftParents', 'tripParents', 'parentsCare', 'anniversary', 'familyPhoto', 'eduFund', 'banquet', 'honeymoon', 'pet', 'callFriend'],
+  health: ['coachCourse', 'gym', 'checkup', 'dental', 'laser', 'therapy', 'hearingAid', 'parkWalk', 'sportsClub'],
   learn: ['library', 'tutor', 'musicLessons', 'onlineCourse', 'languageCourse', 'mba', 'certificate', 'seniorUni', 'artClass', 'instrument'],
   give: ['donateSmall', 'donateBig'], home: ['renovate', 'furniture', 'biggerFlat', 'garden'],
   fun: ['toys', 'console', 'tripHome', 'tripAbroad', 'cruise', 'concert', 'dining', 'spa', 'camera', 'collection', 'summerCamp'], other: [],
@@ -60,7 +61,7 @@ const CATS: Record<Cat, string[]> = {
 export const SPEND_CATS = (Object.keys(CATS) as Cat[]).filter((c) => c !== 'other');
 const catOf = (id: string): Cat => (Object.keys(CATS) as Cat[]).find((c) => CATS[c].includes(id)) ?? 'other';
 /** family-bond points (flags.bond, 0–100, starts at 50) */
-const BOND: Record<string, number> = { allowance: 4, gift: 2, giftParents: 3, tripParents: 4, parentsCare: 5, anniversary: 3, familyPhoto: 2, dining: 1, honeymoon: 4, banquet: 3, callFriend: 1 };
+const BOND: Record<string, number> = { familyDinner: 3, familyAtHome: 2, allowance: 4, gift: 2, giftParents: 3, tripParents: 4, parentsCare: 5, anniversary: 3, familyPhoto: 2, dining: 1, honeymoon: 4, banquet: 3, callFriend: 1 };
 export interface Item { id: string; from: number; to: number; price: number; fx: Fx; cd: number; needs: Need[]; kind: Kind; cat: Cat; minCash: number; bond: number }
 export const ITEMS: Item[] = R.map(([id, from, to, price, fx, cd, needs]) => ({ id, from, to, price, fx, cd, needs: needs ?? [],
   kind: id in OWNED ? 'item' : SPEND.includes(id) ? 'spend' : 'other', cat: catOf(id), minCash: OWNED[id] ?? 1, bond: BOND[id] ?? 0 }));
@@ -83,6 +84,7 @@ export const priceOf = (data: DataBundle, s: LifeState, id: string) => Math.roun
 const needOk = (s: LifeState, n: Need) => {
   switch (n) {
     case 'spouse': return !!s.family.spouse; case 'kids': return s.family.children.length > 0; case 'parents': return s.family.parentsAlive;
+    case 'family': return s.family.parentsAlive || !!s.family.spouse || s.family.children.length > 0;
     case 'owner': return !!s.house; case 'renter': return !s.house; case 'working': return s.econ.employed; case 'retired': return s.econ.retired;
   }
 };
@@ -92,7 +94,9 @@ export function itemState(data: DataBundle, s: LifeState, id: string): { ok: boo
   const price = priceOf(data, s, id);
   if (s.age < it.from || s.age > it.to) return { ok: false, why: 'age', price };
   if (!it.needs.every((n) => needOk(s, n))) return { ok: false, why: 'need', price };
-  const last = lastBuy(s.actions, id);
+  const automaticAge = s.flags['auto:buy:' + id];
+  const manualAge = lastBuy(s.actions, id);
+  const last = typeof automaticAge === 'number' ? Math.max(automaticAge, manualAge ?? -1) : manualAge;
   if (last !== undefined && (it.cd === 0 || s.age - last < it.cd)) return { ok: false, why: 'cooldown', price };
   if (price > 0 && budget(data, s) < price * it.minCash) return { ok: false, why: 'cash', price };
   return { ok: true, price };

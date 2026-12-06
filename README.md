@@ -21,3 +21,8 @@ pnpm build && pnpm preview      # 開 http://localhost:4173/
 | `pnpm calibrate [--n 100000]` | 校準報告 → `docs/calibration-report.md` |
 
 名稱與功能旗標集中於 `src/config.ts`。文件：`CHANGELOG.md`、`docs/calibration-report.md`、`docs/calibration-wealth.md`、`docs/license-gate-report.md`、`docs/data-coverage.md`、`docs/data-imputation.md`。
+
+## 新玩法設計
+
+- [出租房與代管：持有、現金流與風險參數](docs/design-rental-property.md)
+- [自動人生：投資、職涯、生活與接手規則](docs/design-auto-life.md)
