@@ -5961,6 +5961,20 @@ null
 ]
 },
 "events": {
+"rt_parkWalk": [
+"今年養成去公園散步的習慣。",
+"Made a habit of walking in the park this year.",
+"公園を散歩するのが習慣になった。",
+"공원에서 산책하는 습관을 들였다.",
+null
+],
+"rt_certificate": [
+"準備專業證照，花了 {amount}。",
+"Prepared for a professional certificate and spent {amount}.",
+"資格取得の準備に {amount} を使った。",
+"자격증을 준비하며 {amount}을 썼다.",
+null
+],
 "rentalPaymentMissed": [
 "出租房 {id} 的房貸未繳足。",
 "The mortgage on rental {id} was not paid in full.",
