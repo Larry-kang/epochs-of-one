@@ -4,14 +4,14 @@ import { toBirth, playToAge } from './auto.ts';
 
 test('B2 language picker switches the whole UI and persists', async ({ page }) => {
   await page.goto('./');
-  await page.locator('.foot .lang-sel').selectOption('en');
+  await page.locator('.home .lang-sel').selectOption('en');
   await expect(page.locator('#go')).toContainText('Be born');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.reload();
   await expect(page.locator('#go')).toContainText('Be born');
-  await page.locator('.foot .lang-sel').selectOption('ja');
+  await page.locator('.home .lang-sel').selectOption('ja');
   await expect(page.locator('#go')).toContainText('生まれる');
-  await page.locator('.foot .lang-sel').selectOption('zh-TW');
+  await page.locator('.home .lang-sel').selectOption('zh-TW');
   await expect(page.locator('#go')).toContainText('出生');
 });
 
@@ -27,9 +27,8 @@ test('B2 focus pills, spend sheet (pauses time, buy), companions panel', async (
   test.setTimeout(180_000); // v0.8.1: now plays on to 15 for the spend card
   await toBirth(page, 'b2-feat', { country: 'TWN', year: 1990 });
   await page.locator('#begin').click();
-  await page.locator('.spd[data-speed="16"]').click();
-  await expect(page.locator('#focuscard')).toBeVisible({ timeout: 60000 });   // from age 6
-  await page.locator('#pause').click();
+  await playToAge(page, 6); // Focus unlocks at 6; answer any earlier life decisions before looking for it.
+  await expect(page.locator('#focuscard')).toBeVisible();
   const pill = page.locator('.fpill[data-focus="study"]');
   await pill.click();
   await expect(page.locator('.fpill[data-focus="study"]')).toHaveAttribute('aria-checked', 'true');

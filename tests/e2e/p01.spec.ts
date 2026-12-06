@@ -27,7 +27,7 @@ test('P01 life-choice card pauses the run and records the answer', async ({ page
   await resumeAt(page, 'p01-c', 1995, 14);
   const card = page.locator('#choice');
   await expect(card.locator('.opt').first()).toBeVisible({ timeout: 60000 });
-  await expect(page.getByRole('button', { name: '繼續' })).toBeVisible(); // paused while deciding
+  await expect(page.locator('#pause')).toHaveText('繼續'); // paused while deciding, not an accessible background control
   const age = await page.locator('#age').textContent();
   await card.locator('.opt').first().click();
   await page.waitForTimeout(500);

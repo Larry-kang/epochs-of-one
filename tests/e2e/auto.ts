@@ -34,25 +34,41 @@ export async function toBirth(page: Page, seed: string, o: { pace?: 30 | 60 | 90
   await page.locator('#begin').waitFor();
 }
 
-/** v0.8.1: the spend·invest card only exists from 15 — run the life (answering cards) to `age`, then pause */
+/** Run through decisions to the requested age, then leave the life paused with no choice blocking the UI. */
 export async function playToAge(page: Page, age: number): Promise<void> {
-  const paused = async () => (await page.locator('#pause').getAttribute('aria-pressed')) === 'true' || /繼續|Resume/.test(await page.locator('#pause').innerText());
+  const pause = page.locator('#pause');
+  const choice = page.locator('#choice:not([hidden]):not(.min)');
+  const controls = [
+    page.locator('#restore-bar:not([hidden]) button'),
+    choice.locator('#nudge-later'),
+    choice.locator('button.opt').first(),
+    page.locator('dialog[open] button.opt').first(),
+    page.locator('#panel:not([hidden]) #p-cancel'),
+  ];
+  const paused = async () => (await pause.getAttribute('aria-pressed', { timeout: 1000 })) === 'true'
+    || /繼續|Resume|再開|계속|Tiếp/.test(await pause.innerText({ timeout: 1000 }));
+  // A card can open between the visibility check and click. Retry from the current UI, rather than wait on an inert control.
+  const clickSoon = async (control: typeof pause): Promise<boolean> => {
+    try { await control.click({ timeout: 1000 }); return true; } catch { return false; }
+  };
   await page.evaluate(() => (document.querySelector('.spd[data-speed="16"]') as HTMLButtonElement | null)?.click());
-  let last = -1, since = Date.now();
-  for (let i = 0; i < 1500; i++) {
-    const a = Number((await page.locator('#age').textContent())?.replace(/\D+/g, '') || 0);
-    if (a >= age) break;
-    if (a !== last) { last = a; since = Date.now(); }
-    else if (Date.now() - since > 4000) { // stalled (a sheet, a minimised card or a tragic-event pause): close it and resume
-      since = Date.now(); await page.keyboard.press('Escape').catch(() => {});
-      if (await page.locator('#restore-bar:not([hidden])').count()) await page.locator('#restore-bar button').first().click().catch(() => {});
-      await page.evaluate(() => { const b = document.querySelector('#pause') as HTMLButtonElement | null; if (b && /繼續|Resume|続け|계속|Tiếp/.test(b.textContent ?? '')) b.click(); });
+  let last = -1, changedAt = Date.now();
+  while (Date.now() - changedAt < 20_000) {
+    const text = await page.locator('#age').textContent({ timeout: 1000 });
+    const current = Number(text?.replace(/\D+/g, '') || 0);
+    if (current !== last) { last = current; changedAt = Date.now(); }
+    let waitingForChoice = false;
+    for (const control of controls) {
+      if (await control.isVisible()) { await clickSoon(control); waitingForChoice = true; break; }
     }
-    const opt = page.locator('#choice:not([hidden]) button.opt, dialog[open] button.opt').first();
-    if (await opt.isVisible().catch(() => false)) { await opt.click().catch(() => {}); continue; }
-    if (await page.locator('#panel:not([hidden])').count()) await page.keyboard.press('Escape');
-    if (await paused()) await page.locator('#pause').click().catch(() => {});
-    await page.waitForTimeout(200);
+    if (waitingForChoice) continue;
+    const isPaused = await paused();
+    if (current >= age) {
+      if (isPaused || await clickSoon(pause)) return;
+    } else if (isPaused) {
+      await clickSoon(pause);
+    }
+    await page.waitForTimeout(150);
   }
-  if (!(await paused())) await page.evaluate(() => (document.querySelector('#pause') as HTMLButtonElement).click());
+  throw new Error(`Life stalled at age ${last} on the way to ${age}`);
 }

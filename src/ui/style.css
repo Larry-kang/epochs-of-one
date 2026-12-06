@@ -54,6 +54,9 @@ code { font-family: var(--mono); background: rgba(31,36,51,.06); padding: 0 4px;
 /* ---------- home */
 .home { display: grid; grid-template-columns: 55% 1fr; gap: 24px 5%; align-items: start; }
 .hero { grid-column: 1; }
+.hero-meta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+.hero-meta .kicker-line { margin: 0; }
+.hero .cta-row { margin-top: 16px; }
 .kicker-line { font-size: 12px; color: var(--stamp); margin: 24px 0 8px; }
 .wordmark { font-family: var(--serif); font-size: clamp(72px, 12vw, 152px); line-height: .98; font-weight: 700; letter-spacing: -.01em; margin: 0 0 24px; display: flex; flex-direction: column; }
 .wordmark em { color: var(--accent); font-style: normal; }
@@ -61,7 +64,7 @@ code { font-family: var(--mono); background: rgba(31,36,51,.06); padding: 0 4px;
 .counters { display: flex; gap: 40px; margin-top: 20px; }
 .counters b { display: block; font-size: 34px; line-height: 1.1; }
 .counters small { color: var(--ink2); }
-.odds { grid-column: 2; margin-top: 180px; }
+.odds { grid-column: 2; margin-top: 0; }
 .odds h2 { font-size: 20px; margin-bottom: 4px; }
 .bars { list-style: none; padding: 0; margin: 14px 0; }
 .bars li { display: grid; grid-template-columns: 7.5em 1fr 4em; gap: 10px; align-items: center; padding: 3px 0; font-size: 14px; }
@@ -165,7 +168,7 @@ blockquote { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--g
 .menu[hidden] { display: none; }
 .menu button { border: none; border-radius: 0; justify-content: flex-start; }
 .play { display: grid; grid-template-columns: 24% 1fr 28%; gap: 24px; align-items: start; }
-.play > aside, .play > main { display: grid; gap: 20px; min-width: 0; }
+.play > aside, .play > .col-mid { display: grid; gap: 20px; min-width: 0; }
 .idcard { padding: 0; overflow: hidden; }
 .id-body { display: flex; gap: 12px; padding: 12px 14px; }
 .portrait { flex: none; background: rgba(47,93,138,.08); border: 1px solid var(--rule); image-rendering: pixelated; }
@@ -249,7 +252,7 @@ blockquote { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--g
 @media (max-width: 700px) {
   main#app { padding: 12px 12px 72px; }
   .home { grid-template-columns: 1fr; }
-  .hero, .odds { grid-column: 1; } .odds { margin-top: 0; }
+  .hero, .odds { grid-column: 1; }
   .home-controls { grid-template-columns: 1fr; }
   .seg { display: flex; } .seg button { flex: 1 1 auto; }
   .cta-row .cta { width: 100%; }
@@ -274,7 +277,7 @@ blockquote { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--g
 @media (max-width: 440px) {
   .topbar .tb-meta { display: none; }   /* calendar line repeats the ID card; the name gets the room */
   /* v0.7.1: compact ID card + status so the life log starts above the fold at 390 px */
-  .play > aside, .play > main, .play { gap: 12px; }
+  .play > aside, .play > .col-mid, .play { gap: 12px; }
   .idcard .folio { display: none; }
   .idcard .id-body { padding: 10px 12px; }
   .status h2 { margin-bottom: 6px; }
