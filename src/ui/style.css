@@ -436,3 +436,42 @@ dialog.spend details { margin-top: 10px; } dialog.spend summary { cursor: pointe
 .expansion-sheet .row, #auto-proposals .row { gap: .5rem; flex-wrap: wrap; }
 .expansion-sheet .facts dd, #auto-proposals .facts dd { min-width: 0; overflow-wrap: anywhere; }
 .expansion-fork-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .6rem; }
+
+/* A journal-like year desk. Dense records are one disclosure away on phones. */
+.play-edition > .col-mid { display:grid; gap:20px; min-width:0; }
+.year-desk { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:8px 12px; padding: 4px 1px 10px; border-bottom: 1px solid var(--rule); }
+.year-desk h2, .year-desk p { margin:0; }
+.year-desk h2 { font-size:clamp(1.25rem, 2.5vw, 1.65rem); }
+.year-desk-status { color:var(--ink2); font-size:.83rem; min-width:0; }
+.year-desk-status.has-decisions { color:var(--stamp); font-weight:700; }
+.panel-fold { min-width:0; }
+.panel-fold > summary { color:var(--ink2); padding:8px 0; font-size:.875rem; cursor:pointer; }
+.panel-fold > summary span + span { margin-inline-start:.6rem; }
+.panel-fold-body { display:grid; min-width:0; gap:14px; }
+.finance-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0 8px; }
+.finance-metrics > div { border:1px solid var(--rule); padding:10px 11px; border-radius:3px; background:var(--paper); min-width:0; }
+.finance-metrics dt { font-size:.78rem; color:var(--ink2); }
+.finance-metrics dd { margin:4px 0 0; font-size:clamp(.95rem, 2.5vw, 1.25rem); font-weight:700; overflow-wrap:anywhere; }
+.finance-metrics.rental-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.finance-method { margin:8px 0 14px; }
+.finance-method > summary { cursor:pointer; color:var(--ink2); font-size:.875rem; }
+.finance-actions { display:grid; gap:10px; padding-block:10px; }
+.finance-actions section { padding:12px; }
+.finance-actions h3, .finance-actions p { margin:0 0 7px; }
+.finance-actions .row { flex-wrap:wrap; }
+.expansion-sheet #rental-comparison:not(:empty) { margin-top:12px; padding-top:12px; border-top:1px solid var(--rule); }
+@media (max-width:700px) {
+  .play-edition { gap:10px; }
+  .play-edition > .col-left { order:1; }
+  .play-edition > .col-mid { order:2; gap:12px; }
+  .play-edition > .col-right { order:3; }
+  .panel-fold > summary { min-height:44px; padding:11px 12px; border:1px solid var(--rule); border-radius:4px; background:var(--card); }
+  .panel-fold[open] > summary { margin-bottom:8px; }
+  .panel-fold-body { gap:8px; }
+  .play-edition .logcard { margin-top:0; }
+  .finance-sheet .finance-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); margin:10px 0 6px; }
+  .finance-sheet #ledger-cash { grid-column:1 / -1; }
+  .finance-sheet .finance-metrics > div, .expansion-sheet .finance-metrics > div { padding:8px; }
+  .finance-sheet .tabs [role="tab"], .expansion-sheet .row button { min-height:44px; }
+  #auto-proposals, #spendcard, #focuscard { scroll-margin-top:114px; }
+}

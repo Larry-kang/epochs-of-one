@@ -35,15 +35,18 @@ for (const [tag, vp] of [['desktop', { width: 1280, height: 860 }], ['m390', { w
   });
 }
 
-test('B2 0b at 390px ID card and status come before the life log', async ({ page }) => {
+test('B2 at 390px year desk and log come before expandable context', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await toBirth(page, 'b2-order', { country: 'TWN', year: 1990 });
   await page.locator('#begin').click();
   await page.evaluate(() => window.scrollTo(0, 0));
   const y = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
-  const [id, st, log] = [await y('#idcard'), await y('section.status'), await y('.logcard')];
-  expect(id).toBeLessThan(log);
-  expect(st).toBeLessThan(log);
-  expect(log).toBeLessThan(844 - 120);   // v0.7.1: the log (heading + first entries) starts above the fold
-  await page.screenshot({ path: 'shots/batch2/m390-order-idcard-first.png' });
+  expect(await y('#year-desk')).toBeLessThan(await y('.logcard'));
+  expect(await y('.logcard')).toBeLessThan(844 - 120);
+  await expect(page.locator('#idcard')).toBeHidden();
+  await expect(page.locator('#lifemap')).toBeHidden();
+  await page.locator('.identity-fold > summary').click();
+  await expect(page.locator('#idcard')).toBeVisible();
+  await page.locator('.identity-fold > summary').click();
+  await expect(page.locator('#idcard')).toBeHidden();
 });
