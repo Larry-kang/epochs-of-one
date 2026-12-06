@@ -82,8 +82,12 @@ describe('rental purchases and settlement', () => {
   it('forecloses only a mortgage two cycles overdue and retains the cash-purchased unit', () => {
     const s = buy(buy(adult(), 30));
     const [first, second] = s.rentals!;
-    const input: LifeState = { ...s, rentals: [{ ...first!, balance: 3e7, missed: 1 }, second!], econ: { ...s.econ, cash: 0 } };
-    const after = advanceYear(data, input);
+    const input: LifeState = { ...s, rentals: [{ ...first!, balance: 3e7 }, second!], econ: { ...s.econ, cash: 0 } };
+    const firstYear = advanceYear(data, input);
+    expect(firstYear.rentals?.find((r) => r.id === first!.id)?.missed).toBe(1);
+    expect(firstYear.events).toContainEqual(expect.objectContaining({ id: 'rentalPaymentMissed', vars: { id: first!.id } }));
+    expect(firstYear.credit.defaults).toBe(input.credit.defaults);
+    const after = advanceYear(data, firstYear);
     expect(after.rentals?.map((r) => r.id)).toEqual([second!.id]);
     expect(after.events.at(-1)).toMatchObject({ id: 'rentalForeclosure', vars: { id: first!.id } });
     expect(after.credit.defaults).toBe(input.credit.defaults + 1);
