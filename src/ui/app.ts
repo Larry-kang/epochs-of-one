@@ -60,6 +60,8 @@ let root: HTMLElement;
 let index: CountryIndex;
 let choiceResume = false;
 let choiceSpeed: Speed | null = null;
+let choiceReturnFocus: HTMLElement | null = null;
+const choiceInert = new Set<HTMLElement>();
 let autoTimer = 0;
 /** v0.8.1: true only while the player paused by hand (auto-choice never overrides a manual pause) */
 let userPaused = false;
@@ -108,6 +110,7 @@ async function openShared(hash: string): Promise<void> {
 function view(html: string, focusSel = 'h1'): void {
   if (run) { cancelAnimationFrame(run.raf); }
   clearTimeout(autoTimer);
+  releaseChoiceBackground(); choiceReturnFocus = null;
   root.innerHTML = html;
   (root.querySelector(focusSel) as HTMLElement | null)?.focus();
 }
@@ -128,9 +131,14 @@ function intro(): void {
   const perSec = (birthShares(index, NOW_YEAR, NOW_YEAR).total * 1000) / (365.25 * 86400);
   view(`<div class="home">
 <section class="hero">
-  <p class="mono kicker-line">${esc(t('heroKicker', { ver: APP_VERSION }))}</p>
+  <div class="hero-meta"><p class="mono kicker-line">${esc(t('heroKicker', { ver: APP_VERSION }))}</p>${langPicker()}</div>
   <h1 tabindex="-1" class="wordmark" aria-label="${esc(APP.title)}"><span>${esc(t('heroA'))}</span><span>${esc(t('heroB'))}<em>${esc(t('heroC'))}</em></span></h1>
   <p class="hero-intro">${esc(t('heroIntro', { n: perSec.toFixed(1) }))}</p>
+  ${noticeSeen() ? '' : `<aside class="card notice" id="notice" aria-labelledby="notice-h"><h2 id="notice-h" class="small">${esc(t('noticeTitle'))}</h2><p class="small">${esc(t('noticeBody'))}</p><div class="row"><button class="link" id="notice-help">${esc(t('helpBtn'))}</button><button class="ghost" id="notice-ok">${esc(t('noticeOk'))}</button></div></aside>`}
+  <div class="cta-row">
+    <button class="cta" id="go">${esc(t('bornCta'))} <span aria-hidden="true">→</span></button>
+    ${save ? `<button class="ghost" id="cont">${esc(t('continue'))} <small>${esc(t('resumeAt', { n: save.years }))}</small></button>` : ''}
+  </div>
   <div class="counters"><div><b id="ctr-born" class="serif">0</b><small>${esc(t('counterBorn'))}</small></div><div><b class="serif">${lives.length}</b><small>${esc(t('counterLives'))}</small></div></div>
 </section>
 <aside class="odds card" id="odds" aria-live="polite"></aside>
@@ -144,22 +152,17 @@ function intro(): void {
   <form id="f" novalidate>
   <label class="block">${esc(t('countryPick'))} <select name="country" id="country"><option value="">${esc(t('countryRandom'))}</option><option value="@pop">${esc(t('countryRandomPop'))}</option>${[...index.countries].map((c) => ({ iso: c.iso, n: nameOf(c.iso) })).sort((a, b) => a.n.localeCompare(b.n, locale())).map((c) => `<option value="${c.iso}">${esc(c.n)}</option>`).join('')}</select></label>
   <p class="muted small">${esc(t('countryNote'))}</p>
-  <label class="block">${esc(t('seed'))} <input name="seed" maxlength="64" autocomplete="off" placeholder="${esc(t('seedHint'))}"></label>
+  <label class="block">${esc(t('seed'))} <input name="seed" aria-describedby="errs" maxlength="64" autocomplete="off" placeholder="${esc(t('seedHint'))}"></label>
   </form>
 </details>
 <ul class="errors" id="errs" role="alert"></ul>
 ${dailyCard(dt, lives)}
-${noticeSeen() ? '' : `<aside class="card notice" id="notice" aria-labelledby="notice-h"><h2 id="notice-h" class="small">${esc(t('noticeTitle'))}</h2><p class="small">${esc(t('noticeBody'))}</p><div class="row"><button class="link" id="notice-help">${esc(t('helpBtn'))}</button><button class="ghost" id="notice-ok">${esc(t('noticeOk'))}</button></div></aside>`}
-<div class="cta-row">
-  <button class="cta" id="go">${esc(t('bornCta'))} <span aria-hidden="true">→</span></button>
-  ${save ? `<button class="ghost" id="cont">${esc(t('continue'))} <small>${esc(t('resumeAt', { n: save.years }))}</small></button>` : ''}
-</div>
 ${storageAvailable() ? '' : `<p class="warn">${esc(t('storageOff'))}</p>`}
 <section class="past-lives card"><h2>${esc(t('pastLives'))}</h2>
   ${lives.length ? `<p><button class="ghost" id="hall-open">${esc(t('hallOpen'))}</button></p>` : ''}
   ${lives.length ? `<ol class="past">${lives.slice(0, 10).map((l, i) => `<li><button class="link past-open" data-i="${i}" ${l.cfg ? '' : 'disabled'}>${esc(pastName(l))}${l.seed.startsWith('daily-') ? ` <span class="badge">${esc(t('dailyTag'))}</span>` : ''} · ${l.year}–${l.at} · ${esc(t('years', { n: l.age }))}</button> <span class="mono small">${esc(money(l.netWorth, l.iso))}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('noPast'))}</p>`}
 </section>
-${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<footer class="foot"><button id="about" class="ghost">${esc(t('about'))}</button><button id="help-btn" class="ghost">${esc(t('helpBtn'))}</button>${musicBtn()}${sfxBtn()}${themeBtn()}${langPicker()}<span class="muted small" id="app-ver">v${esc(APP_VERSION)}</span></footer>
+${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<footer class="foot"><button id="about" class="ghost">${esc(t('about'))}</button><button id="help-btn" class="ghost">${esc(t('helpBtn'))}</button>${musicBtn()}${sfxBtn()}${themeBtn()}<span class="muted small" id="app-ver">v${esc(APP_VERSION)}</span></footer>
 </div>`);
   renderOdds();
   const ctr = root.querySelector('#ctr-born') as HTMLElement;
@@ -199,12 +202,12 @@ function renderOdds(): void {
   const pop = homeByPop();
   if (pop && !wppLoaded()) { void loadWpp().then(renderOdds); return; }
   const o = birthShares(index, from, to, 9, weightFor(pop));
-  const lead = o.rows[0]?.share ?? 1;
+  const bar = (share: number) => `<span class="bar" aria-hidden="true"><i style="width:${(share * 100).toFixed(3)}%"></i></span>`;
   const title = home.era === 'now' ? t('oddsTitleNow') : from === to ? t('oddsTitleYear', { year: from }) : t('oddsTitleRange', { from, to });
   box.innerHTML = `<h2 class="serif">${esc(title)}</h2>
   <p class="mono cap">${esc(t(pop ? 'oddsCaptionPop' : from > NOW_YEAR ? 'oddsCaptionFuture' : 'oddsCaption', { total: fmtThousands(o.total) }))}</p>
-  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span><span class="bar"><i style="width:${((r.share / lead) * 100).toFixed(1)}%"></i></span><span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
-  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span><span class="bar"><i style="width:100%"></i></span><span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
+  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span>${bar(r.share)}<span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
+  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span>${bar(o.otherShare)}<span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
   <button class="ghost small" id="odds-all">${esc(t('oddsAll', { n: o.rows.length + o.otherN }))}</button>`;
   on('#odds-all', () => oddsTable(from, to, pop));
 }
@@ -240,7 +243,13 @@ function submitHome(): void {
   let seed = String(fd.get('seed') ?? '').trim();
   if (seed && !SEED_RE.test(seed)) errs.push(t('seedBad') + t('seedHint'));
   (root.querySelector('#errs') as HTMLElement).innerHTML = errs.map((x) => `<li>${esc(x)}</li>`).join('');
-  if (errs.length) { (root.querySelector('.advanced') as HTMLDetailsElement).open = true; return; }
+  const seedInput = f.elements.namedItem('seed') as HTMLInputElement;
+  if (errs.length) {
+    (root.querySelector('.advanced') as HTMLDetailsElement).open = true;
+    seedInput.setAttribute('aria-invalid', 'true'); seedInput.focus();
+    return;
+  }
+  seedInput.removeAttribute('aria-invalid');
   if (!seed) seed = seedFromBytes(crypto.getRandomValues(new Uint8Array(10)));
   const era = resolveEra(home.era, home.year, crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32);
   const pick = String(fd.get('country') ?? '');
@@ -455,20 +464,20 @@ function lifeView(): void {
       <div class="money"><div><span class="muted">${esc(t('cash'))}</span><strong id="cash"></strong></div><div><span class="muted">${esc(t('liquid'))}</span><strong id="liq"></strong></div><div><span class="muted">${esc(t('invested'))}</span><strong id="inv"></strong></div><div><span class="muted">${esc(t('houseEq'))}</span><strong id="heq"></strong></div><div><span class="muted">${esc(t('debt'))}</span><strong id="debt"></strong></div><div><span class="muted">${esc(t('income'))}</span><strong id="inc"></strong></div></div>
     </section>
   </aside>
-  <main class="col-mid">
+  <div class="col-mid">
     <section id="panel" class="panel card" hidden></section>
     <section class="card focuscard" id="focuscard" hidden><h2 class="serif">${esc(t('focusTitle'))} <small class="muted">${esc(t('focusNote'))}</small></h2><div class="focus-pills" id="focus-pills" role="radiogroup" aria-label="${esc(t('focusTitle'))}"></div><p class="small muted fc-feedback" id="fc-feedback" hidden></p></section>
     <section class="card spendcard" id="spendcard" hidden><button id="spend" class="primary wide spend-entry"></button><p class="muted small" id="spend-hint" hidden></p>
       <div class="fin-btns" id="fin-btns"><button id="invest" class="ghost">${esc(t('investBtn'))}</button><button id="house" class="ghost">${esc(t('houseBtn'))}</button><button id="loan" class="ghost">${esc(t('loanBtn'))}</button><button id="annuity" class="ghost">${esc(t('annuityBtn'))}</button></div></section>
     <section class="card logcard"><h2 class="serif">${esc(t('log'))}</h2><ol id="log" class="log" aria-live="polite"${contentLangAttr()}></ol>${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<button class="ghost small" id="log-more" hidden></button></section>
-  </main>
+  </div>
   <aside class="col-right">
     <section class="card"><h2 class="serif">${esc(t('famTitle'))}</h2><dl id="family" class="fam"></dl></section>
     <section class="card"><h2 class="serif">${esc(t('peersTitle'))} <small class="mono">${esc(t('peersNote'))}</small></h2><ul id="peers" class="peers"><li class="muted small">${esc(t('peersLoading'))}</li></ul></section>
     <section class="card"><h2 class="serif">${esc(t('mapTitle'))} <small class="mono">${esc(t('mapNote'))}</small></h2><div id="lifemap" class="lifemap" role="img" aria-label="${esc(t('mapTitle'))}"></div></section>
   </aside>
 </div>
-<section id="choice" class="choice modal" hidden aria-live="assertive" role="dialog" aria-modal="true"${contentLangAttr()}></section>
+<section id="choice" class="choice modal" hidden role="dialog" aria-modal="true"${contentLangAttr()}></section>
 <div id="restore-bar" class="restore" hidden><button class="cta small" id="restore">${esc(t('restore'))}</button></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="toasts" class="toasts" aria-live="polite"${contentLangAttr()}></div>`, '#pause');
@@ -490,7 +499,12 @@ function lifeView(): void {
   on('#loan', () => loanPanel(false));
   on('#annuity', () => annuityPanel());
   on('#log-more', () => { logAll = !logAll; renderLog(); });
-  on('#restore', () => { (root.querySelector('#choice') as HTMLElement).classList.remove('min'); (root.querySelector('#restore-bar') as HTMLElement).hidden = true; });
+  on('#restore', () => {
+    const box = root.querySelector<HTMLElement>('#choice');
+    const bar = root.querySelector<HTMLElement>('#restore-bar');
+    if (!box || box.hidden || !bar) return;
+    bar.hidden = true; box.classList.remove('min'); activateChoice(box);
+  });
   renderLife(true);
 }
 const closeMenu = () => { const m = root.querySelector('#menu') as HTMLElement | null; if (m) m.hidden = true; };
@@ -523,17 +537,23 @@ function toast(msg: string): void {
 function onKey(e: KeyboardEvent): void {
   if (!run || run.s.death || (e.target as HTMLElement)?.closest?.('input, select, textarea, dialog')) return;
   const box = root.querySelector('#choice') as HTMLElement | null;
+  const choiceVisible = !!box && !box.hidden && !box.classList.contains('min');
+  if (choiceVisible && e.key === 'Tab') { keepChoiceFocus(e, box); return; }
   const onButton = !!(e.target as HTMLElement)?.closest?.('button, a');
-  if (e.key === 'Escape') {   // batch 3 #8: Esc closes the menu, a panel, a prompt (= "later") or minimises a decision
+  if (e.key === 'Escape') {
+    if (choiceVisible) { e.preventDefault(); box.querySelector<HTMLElement>('#nudge-later, #dec-min')?.click(); return; }
     const m = root.querySelector('#menu') as HTMLElement | null; if (m && !m.hidden) { e.preventDefault(); closeMenu(); return; }
     const pc = root.querySelector('#panel:not([hidden]) #p-cancel') as HTMLElement | null; if (pc) { e.preventDefault(); pc.click(); return; }
-    if (box && !box.hidden) { e.preventDefault(); ((box.querySelector('#nudge-later') ?? box.querySelector('#dec-min')) as HTMLElement | null)?.click(); return; }
   }
-  if (e.key === 'Enter' && !onButton && box && !box.hidden) {   // Enter takes the default choice / "later"
+  if (e.key === 'Enter' && !onButton && choiceVisible) {   // Enter takes the default choice / "later"
     const def = box.querySelector(`.opt[data-opt="${box.dataset.def ?? ''}"]`) ?? box.querySelector('#nudge-later');
     if (def) { e.preventDefault(); (def as HTMLElement).click(); return; }
   }
-  if (box && !box.hidden) { const n = Number(e.key); const opts = box.querySelectorAll<HTMLButtonElement>('.opt'); if (n >= 1 && n <= opts.length) { e.preventDefault(); opts[n - 1]!.click(); } return; }
+  if (box && !box.hidden) {
+    const n = Number(e.key); const opts = box.querySelectorAll<HTMLButtonElement>('.opt');
+    if (choiceVisible && n >= 1 && n <= opts.length) { e.preventDefault(); opts[n - 1]!.click(); }
+    return;
+  }
   if (!root.querySelector('#panel') || !(root.querySelector('#panel') as HTMLElement).hidden) return;
   const sp = speedForKey(e.key); if (sp) { e.preventDefault(); setSpeed(sp); return; }
   if (e.key === ' ') { e.preventDefault(); togglePause(); }
@@ -876,7 +896,8 @@ document.addEventListener('change', (e) => {
   const el = e.target as HTMLElement;
   if (!el.classList.contains('lang-sel')) return;
   setLang((el as HTMLSelectElement).value as Lang);
-  if (run && !run.s.death) { lifeView(); renderLife(true); } else intro();
+  if (run && !run.s.death) { lifeView(); renderLife(true); }
+  else { intro(); root.querySelector<HTMLElement>('.hero-meta .lang-sel')?.focus(); }
 });
 function renderFamily(): void {
   const s = run!.s; const f = s.family; const cal = s.born.year + s.age;
@@ -899,12 +920,38 @@ function renderMap(): void {
 }
 
 // ---------- decision modal (P4, P16)
+function releaseChoiceBackground(): void {
+  choiceInert.forEach((node) => { node.inert = false; });
+  choiceInert.clear();
+}
+function activateChoice(box: HTMLElement): void {
+  const title = box.querySelector<HTMLElement>('h2[id]');
+  if (!title) return;
+  box.setAttribute('aria-labelledby', title.id);
+  title.focus();
+  for (const node of root.children) {
+    if (!(node instanceof HTMLElement) || node === box || node.inert) continue;
+    node.inert = true; choiceInert.add(node);
+  }
+}
+function keepChoiceFocus(e: KeyboardEvent, box: HTMLElement): void {
+  const stops = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter((node) => node.getClientRects().length);
+  const first = stops[0]; const last = stops.at(-1);
+  if (!first || !last) { e.preventDefault(); box.querySelector<HTMLElement>('h2')?.focus(); return; }
+  const focused = document.activeElement;
+  if (!stops.some((node) => node === focused) || focused === (e.shiftKey ? first : last)) {
+    e.preventDefault(); (e.shiftKey ? last : first).focus();
+  }
+}
 function showChoice(): void {
   const r = run!; const box = root.querySelector('#choice') as HTMLElement | null;
   if (!box) return;
   const offers = pendingOffers(bundle(), r.s);
   if (!offers.length) { hideChoice(); return; }
-  if (box.hidden) { choiceResume = !r.paused; choiceSpeed = r.speed; r.paused = true; syncPause(); }
+  if (box.hidden) {
+    choiceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    choiceResume = !r.paused; choiceSpeed = r.speed; r.paused = true; syncPause();
+  }
   const o: ChoiceOffer = offers[0]!;
   const k = (p: string) => (p + o.id) as 'ct_hs';
   const cal = r.s.born.year + r.s.age;
@@ -921,11 +968,14 @@ function showChoice(): void {
     <div class="opts">${o.opts.map((op, i) => `<button class="opt${auto && op === pre ? ' pre' : ''}" data-opt="${op}"><span class="mono num">${i + 1}</span><span><b>${esc(tMaybe('o_' + o.id + '_' + op) || occN(op) || op)}</b><small>${esc(tMaybe('c_' + o.id + '_' + op) || minorChips(o.id, op))}</small></span></button>`).join('')}</div>
     ${auto ? `<div class="autobar" aria-hidden="true"><i id="auto-i"></i></div><div class="row"><button class="ghost small" id="auto-stop">${esc(t('autoStop'))}</button></div>` : `<div class="row"><button class="ghost small" id="auto-now">${esc(t('autoFromNow'))}</button></div>`}
     <div class="row dec-foot"><button class="link small muted" id="dec-min">${esc(t('minimise'))}</button></div>`; // v0.8.1: collapse is last and secondary (was first; easy to tap by mistake)
-  box.hidden = false;
-  (box.querySelector('h2') as HTMLElement).focus();
+  box.hidden = false; activateChoice(box);
   const pick = (opt: string) => { clearTimeout(autoTimer); decide({ t: 'choice', age: r.s.age, id: o.id, opt }); showChoice(); };
   box.querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => b.addEventListener('click', () => pick(b.dataset.opt!)));
-  on('#dec-min', () => { box.classList.add('min'); (root.querySelector('#restore-bar') as HTMLElement).hidden = false; });
+  on('#dec-min', () => {
+    releaseChoiceBackground(); box.classList.add('min');
+    const bar = root.querySelector<HTMLElement>('#restore-bar');
+    if (bar) { bar.hidden = false; bar.querySelector('button')?.focus(); }
+  });
   clearTimeout(autoTimer);
   if (auto) {
     const sec = autoCountdownSec(t(k('ct_')).length + body.length + (fact?.text.length ?? 0), r.speed);
@@ -941,8 +991,18 @@ function hideChoice(): void {
   const r = run; const box = root.querySelector('#choice') as HTMLElement | null;
   clearTimeout(autoTimer);
   if (!r || !box || box.hidden) return;
+  const rb = root.querySelector<HTMLElement>('#restore-bar');
+  const active = document.activeElement;
+  const restore = box.contains(active) || !!rb?.contains(active) || active === document.body;
+  releaseChoiceBackground();
   box.hidden = true; box.innerHTML = ''; box.classList.remove('min');
-  const rb = root.querySelector('#restore-bar') as HTMLElement | null; if (rb) rb.hidden = true;
+  if (rb) rb.hidden = true;
+  if (restore) {
+    const target = choiceReturnFocus;
+    if (target && target !== document.body && target.isConnected && target.getClientRects().length && !target.closest('[inert]')) target.focus();
+    else root.querySelector<HTMLElement>('#pause')?.focus();
+  }
+  choiceReturnFocus = null;
   if (choiceSpeed !== null) { setSpeed(choiceSpeed); choiceSpeed = null; }
   if (choiceResume) { r.paused = false; r.last = performance.now(); }
   choiceResume = false;
@@ -1125,10 +1185,11 @@ function showNudge(): void {
   const r = run!; const key = nudgeDue(); const box = root.querySelector('#choice') as HTMLElement | null;
   if (!key || !box) return;
   nudged.add(key);
+  choiceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   choiceResume = !r.paused; r.paused = true; syncPause();
   box.innerHTML = `<p class="kicker">${esc(t('years', { n: r.s.age }))}</p><h2 tabindex="-1" id="nudge-title">${esc(t(('nudge_' + key) as 'nudge_invest'))}</h2>
     <div class="row"><button class="primary" id="nudge-open">${esc(t('nudgeOpen'))}</button><button id="nudge-later">${esc(t('nudgeLater'))}</button></div>`;
-  box.hidden = false; (box.querySelector('h2') as HTMLElement).focus();
+  box.hidden = false; activateChoice(box);
   on('#nudge-later', hideChoice);
   on('#nudge-open', () => { const resume = choiceResume; hideChoice(); r.paused = true; if (key === 'invest') investPanel(); else if (key === 'house') housePanel(); else annuityPanel(); void resume; });
 }

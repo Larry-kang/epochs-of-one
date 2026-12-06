@@ -2,6 +2,8 @@
 
 以 UN WPP 2024 與 World Bank WDI 公開資料驅動的人生模擬。線上遊玩：https://larry-kang.github.io/epochs-of-one/
 
+想了解一段人生怎麼運作、數字從哪來，請看[遊戲設計與參數導覽](docs/design-overview.md)。
+
 ## 本機遊玩
 ```bash
 pnpm install --frozen-lockfile
