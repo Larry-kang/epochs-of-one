@@ -12,9 +12,9 @@ for (const [tag, vp] of [['desktop', { width: 1280, height: 860 }], ['m390', { w
     await page.locator('#odds-table [data-k="e0"]').click();
     await page.screenshot({ path: `shots/batch2/${tag}-odds-table.png` });
     await page.locator('#tbl-close').click();
-    await page.locator('.foot .lang-sel').selectOption('en');
+    await page.locator('.home .lang-sel').selectOption('en');
     await page.screenshot({ path: `shots/batch2/${tag}-home-en.png`, fullPage: true });
-    await page.locator('.foot .lang-sel').selectOption('zh-TW');
+    await page.locator('.home .lang-sel').selectOption('zh-TW');
     await toBirth(page, `b2-shot-${tag}`, { country: 'TWN', year: 1990 });
     await page.locator('#begin').click();
     await page.evaluate(() => (document.querySelector('.spd[data-speed="16"]') as HTMLButtonElement | null)?.click());

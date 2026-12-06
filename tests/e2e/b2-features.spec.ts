@@ -4,14 +4,14 @@ import { toBirth, playToAge } from './auto.ts';
 
 test('B2 language picker switches the whole UI and persists', async ({ page }) => {
   await page.goto('./');
-  await page.locator('.foot .lang-sel').selectOption('en');
+  await page.locator('.home .lang-sel').selectOption('en');
   await expect(page.locator('#go')).toContainText('Be born');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.reload();
   await expect(page.locator('#go')).toContainText('Be born');
-  await page.locator('.foot .lang-sel').selectOption('ja');
+  await page.locator('.home .lang-sel').selectOption('ja');
   await expect(page.locator('#go')).toContainText('生まれる');
-  await page.locator('.foot .lang-sel').selectOption('zh-TW');
+  await page.locator('.home .lang-sel').selectOption('zh-TW');
   await expect(page.locator('#go')).toContainText('出生');
 });
 

@@ -35,7 +35,7 @@ test('TW man born 1985: compulsory service in the log, service + NHI rows on the
 
 test('JP life in Japanese: local occupation names, regular / non-regular badge, 国民皆保険', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./'); await page.locator('.foot .lang-sel').selectOption('ja', { timeout: 10000 });
+  await page.goto('./'); await page.locator('.home .lang-sel').selectOption('ja', { timeout: 10000 });
   await toBirth(page, 'l2e-JPN-1', { country: 'JPN', year: 1980 });
   await page.locator('#begin').click();
   await playToAge(page, 30);

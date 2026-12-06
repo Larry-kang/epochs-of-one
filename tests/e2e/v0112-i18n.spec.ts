@@ -48,7 +48,7 @@ const DEATH_EN = [
 
 async function setLang(page: Page, lang: 'ja' | 'ko'): Promise<void> {
   await page.goto('./');
-  await page.locator('.foot .lang-sel').selectOption(lang);
+  await page.locator('.home .lang-sel').selectOption(lang);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 
@@ -101,7 +101,7 @@ for (const lang of ['ja', 'ko'] as const) {
 
 test('EN last words use the localised child name (BR seed Jcibzcf5vZ)', async ({ page }) => {
   await page.goto('./');
-  await page.locator('.foot .lang-sel').selectOption('en');
+  await page.locator('.home .lang-sel').selectOption('en');
   await toBirth(page, 'Jcibzcf5vZ', { country: 'BRA' });
   await page.locator('#begin').click();
   await skipToEnd(page);
