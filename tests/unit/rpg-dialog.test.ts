@@ -200,6 +200,12 @@ describe('skins: stylesheet wiring and scoping', () => {
     expect(css).toMatch(/:root:root:not\(\[data-skin="pixel"\]\) \{ --ring: #2F5D8A; \}/);
   });
 
+  it('classic light .chip.up (spend sheet effects) uses a darker green, dark theme keeps --good (found by the all-states contrast sweep: 4.28:1)', () => {
+    const css = stripComments(read(A11Y_CSS));
+    expect(css).toMatch(/:root:not\(\[data-skin="pixel"\]\):not\(\[data-theme="dark"\]\) \.chip\.up \{ color: #467043; \}/);
+    expect(css).toMatch(/prefers-color-scheme: dark\) \{ :root:not\(\[data-skin="pixel"\]\):not\(\[data-theme="light"\]\) \.chip\.up \{ color: var\(--good\); \} \}/);
+  });
+
   it('the skin switch itself is at least 44px tall', () => {
     expect(stripComments(read(A11Y_CSS))).toMatch(/\.skin-switch button \{ min-height: 44px; min-width: 44px;/);
   });
