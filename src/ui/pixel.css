@@ -87,7 +87,7 @@
 :root[data-skin="pixel"] .lifemap .cell.on{ background: var(--stamp); border-color: var(--px-line); }
 :root[data-skin="pixel"] .lifemap .cell.e0{ outline: var(--px) solid var(--accent); outline-offset: 1px; }
 :root[data-skin="pixel"] .chart svg{ border: var(--px) solid var(--px-line); }
-:root[data-skin="pixel"] .fpill small{ color: var(--ink2); }
+:root[data-skin="pixel"] .fpill:not([aria-checked="true"], [aria-pressed="true"]) small{ color: var(--ink2); }  /* a selected pill keeps style.css's inherited (paper) hint colour on its dark --ink fill */
 
 /* band headers (certificate / ID card) */
 :root[data-skin="pixel"] .band{ background: var(--band); color: var(--band-ink); }
