@@ -1,0 +1,85 @@
+/* ================================================================================================
+   Epochs of One — shared accessibility fixes (web-design-guidelines v2 review), applied in BOTH skins
+   (classic = default current look, pixel = v2 option 2). Only accessibility properties: touch-target size,
+   focus ring, focus not obscured, contrast of small/label text, skip link, overscroll, safe areas.
+   Loaded after style.css and before pixel.css from src/main.ts.
+   Attribute names: data-theme = light/dark (existing, app.ts); data-skin = classic/pixel (new).
+   ================================================================================================ */
+
+/* ---- focus ring: solid, ≥3:1 against the surface (classic: stamp blue; pixel overrides --ring in pixel.css) ---- */
+:root:root:not([data-skin="pixel"]) { --ring: #2F5D8A; }   /* 6.11:1 on paper, 6.76:1 on card */
+@media (prefers-color-scheme: dark) { :root:root:not([data-skin="pixel"]):not([data-theme="light"]) { --ring: #8FB4E3; } }   /* 8.44 / 7.69 */
+:root:root:not([data-skin="pixel"])[data-theme="dark"] { --ring: #8FB4E3; }
+/* pixel sets its own --ring (#1F4E9C light / #FFC83D dark) in pixel.css */
+:root button:focus-visible, :root select:focus-visible, :root input:focus-visible, :root textarea:focus-visible, :root summary:focus-visible, :root a:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+/* ---- contrast: classic small/label text (--ink3) and badges; pixel palette already passes and is left alone ---- */
+:root:root:not([data-skin="pixel"]) { --ink3: #676C7D; }                                   /* light: 4.64:1 on paper, 5.14:1 on card (was #8A8F9C ≈ 2.9–3.2) */
+@media (prefers-color-scheme: dark) { :root:root:not([data-skin="pixel"]):not([data-theme="light"]) { --ink3: #8A8C95; } }   /* dark card 4.92:1 (was #7E8290 4.30) */
+:root:root:not([data-skin="pixel"])[data-theme="dark"] { --ink3: #8A8C95; }
+:root:not([data-skin="pixel"]) .badge { color: var(--ink2); }                               /* gold text on gold-tint badge 2.57:1 → ink2 */
+:root:not([data-skin="pixel"]) .dots { color: var(--ink2); }                                /* quintile dots ●●●●○ in accent 3.55:1 → ink2 */
+@media (prefers-color-scheme: dark) { :root:root:not([data-skin="pixel"]):not([data-theme="light"]) { --band: #537396; } }
+:root:root:not([data-skin="pixel"])[data-theme="dark"] { --band: #537396; }
+:root:not([data-skin="pixel"]) .band:not(.dark) { background: var(--band, var(--stamp)); }  /* dark: white band text 2.86:1 → 4.85:1; light unchanged (#2F5D8A) */
+/* baseline (main 0c9893c) contrast gaps found by the red sampler, classic only:
+   .cta "出生" #FFF8EF on --accent #C2671D = 3.79; .kicker / .dec-head .mono = --accent as text 3.93 on card / 3.55 on paper.
+   Fix = a darker accent for the CTA fill and for accent-coloured small text (same hue, ≤ 1 shade). */
+:root:not([data-skin="pixel"]):not([data-theme="dark"]) .cta { background: #A55819; border-color: #A55819; }   /* light only: 4.97:1 (dark keeps #E08A3C + #1A1209 = 6.94:1) */
+@media (prefers-color-scheme: dark) { :root:not([data-skin="pixel"]):not([data-theme="light"]) .cta { background: var(--accent); border-color: var(--accent); } }
+:root:not([data-skin="pixel"]) :is(.kicker, .dec-head .mono) { color: #A55819; }
+@media (prefers-color-scheme: dark) { :root:not([data-skin="pixel"]):not([data-theme="light"]) :is(.kicker, .dec-head .mono) { color: var(--accent); } }
+:root:not([data-skin="pixel"])[data-theme="dark"] :is(.kicker, .dec-head .mono) { color: var(--accent); }
+/* scene labels over photos: both skins */
+:root .scene-banner :is(.scene-label, .scene-year) { background: rgba(20, 22, 28, .85); }   /* 2.9:1 → ≥ 7:1 */
+
+/* ---- readable small labels (both skins) ---- */
+:root :is(.cap, .lbl, .cite, .chip, .chips-l li, .cat, .badge, .fpill small, .pill-s) { font-size: 12px; }
+:root .la { font-size: 13px; }
+:root h1, :root h2, :root h3 { text-wrap: balance; }
+:root :is(button, .btn, select, summary, .seg button) { cursor: pointer; }
+:root button, :root .btn { -webkit-tap-highlight-color: transparent; }
+
+/* ---- focus not obscured by the sticky top bar; touch ---- */
+html { scroll-padding-top: 84px; touch-action: manipulation; }
+:root :is(.modal, dialog.sheet, dialog.spend, .menu, .tbl-wrap, .full-log .log) { overscroll-behavior: contain; }
+
+/* ---- safe areas (viewport-fit=cover in index.html) ---- */
+:root main#app { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+@media (max-width: 700px) { :root main#app { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); } }
+:root .restore { bottom: max(16px, env(safe-area-inset-bottom)); }
+:root .sticky-foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+
+/* ---- star button: 44px hit area without changing the row layout ---- */
+:root .ev .star { position: relative; }
+:root .ev .star::after { content: ""; position: absolute; inset: -12px -10px; }
+
+/* ---- touch targets ≥44px on phones / coarse pointers ---- */
+@media (max-width: 700px), (pointer: coarse) {
+  :root :is(button, .btn):not(.star), :root .seg button, :root select, :root input:not([type=checkbox], [type=radio]), :root .lang-sel, :root .menu button { min-height: 44px; }
+  :root :is(button, .btn):not(.star):not(.link):not(.menu button) { min-width: 44px; }
+  :root button.link { min-height: 44px; padding: 8px 12px; }
+  :root .spendcard .fin-btns button, :root .fin-btns button { min-height: 44px; }
+  :root :is(.advanced summary, .explain summary, .full-log summary, dialog.spend summary) { display: flex; align-items: center; min-height: 44px; }
+  :root .pill { min-height: 44px; }
+  :root .tb-right { gap: 6px; }
+  :root label:has(input[type=checkbox]) { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; }
+  :root input[type=checkbox] { width: 22px; height: 22px; }
+}
+
+/* ---- skip link (markup in index.html) ---- */
+.skip-link { position: absolute; left: 8px; top: -64px; z-index: 200; padding: 10px 14px; background: var(--ink, #1F2433); color: var(--paper, #F6F1E7); text-decoration: none; font: 600 14px/1.2 var(--sans); }
+.skip-link:focus-visible { top: 8px; outline: 3px solid var(--ring, var(--focus)); outline-offset: 2px; }
+main#app:focus { outline: none; }
+
+/* ---- skin switch (經典／像素), markup in index.html outside #app ----
+   Desktop (≥701px): floating pill, bottom-left corner (top-right = in-game ⋯/speed toolbar, top-right below = toasts,
+   bottom-right = toast, bottom-centre = restore bar → bottom-left is the free corner).
+   Phones (≤700px): in normal flow at the end of <body>, after #app → never overlaps content; reachable by scrolling to the end
+   (on every view, incl. in-game). No JS → still visible, but cannot switch (classic). */
+.skin-switch { display: flex; width: max-content; margin: 0 auto 24px; gap: 0; padding: 2px; background: var(--card); border: 1px solid var(--rule); border-radius: 999px; }
+@media (min-width: 701px) {
+  .skin-switch { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; z-index: 30; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+}
+.skin-switch button { min-height: 44px; min-width: 44px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: 600 13px/1.2 var(--sans); }
+.skin-switch button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
