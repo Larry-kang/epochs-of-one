@@ -19,7 +19,7 @@ test.describe('skin boot: no flash of the wrong skin', () => {
     const r = await page.evaluate(() => {
       const w = window as unknown as { __skinAt?: number };
       const paint = performance.getEntriesByType('paint').find((e) => e.name === 'first-paint');
-      const css = performance.getEntriesByType('resource').find((e) => e.name.endsWith('.css'));
+      const css = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).find((e) => e.name.endsWith('.css'));
       return { skinAt: w.__skinAt ?? null, firstPaint: paint?.startTime ?? null, cssEnd: css?.responseEnd ?? null };
     });
     expect(r.skinAt, JSON.stringify(r)).not.toBeNull();
