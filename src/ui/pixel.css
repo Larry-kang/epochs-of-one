@@ -1,0 +1,276 @@
+/* ================================================================================================
+   Epochs of One — PIXEL theme (v2 option 2 "Dialog RPG", approved 2026-12-08 / theme switch 23:33). Style only.
+   Applies only when <html data-skin="pixel"> (set before first paint by /skin-boot.js, switched by the skin toggle).
+   Default "classic" = the current look (this file has no effect without data-skin="pixel").
+   Loaded after style.css and a11y.css from src/main.ts. Palette: blue hour + coin gold.
+   Font: "EO Pixel Heading" = subset of Cubic 11 (SIL OFL 1.1), headings only; declared here, downloaded only when used.
+   ================================================================================================ */
+@font-face { font-family: "EO Pixel Heading"; src: url("/fonts/pixel-heading.woff2") format("woff2"); font-display: swap; }
+:root[data-skin="pixel"]{ /* blue hour + coin gold: navy ink on cool paper, gold fills, HP green / hurt red */
+  --paper: light-dark(#E8EDF6, #0D1426); --card: light-dark(#F8FAFE, #162038);
+  --ink: light-dark(#12203B, #E8EEFF); --ink2: light-dark(#44506A, #B7C3E0); --ink3: light-dark(#566280, #9AA9CC);
+  --rule: light-dark(#CBD5E8, #2A3858); --accent: light-dark(#F0B323, #FFC83D); --accent-ink: light-dark(#12203B, #0D1426); --accent-text: light-dark(#1F4E9C, #8DB4FF);
+  --stamp: light-dark(#1F4E9C, #8DB4FF); --good: light-dark(#2B7A33, #7FD98A); --bad: light-dark(#B3261E, #FF8F8A); --gold: light-dark(#7A5600, #FFC83D);
+  --px-line: light-dark(#12203B, #9DB0DC); --px-sh: light-dark(#F0B323, #B8861A);
+  --band: light-dark(#12203B, #223158); --band-ink: light-dark(#F8FAFE, #E8EEFF);
+  --ring: light-dark(#1F4E9C, #FFC83D); --focus: light-dark(rgba(31,78,156,.5), rgba(255,200,61,.6));
+}
+:root[data-skin="pixel"]{
+  --pxf: "EO Pixel Heading", var(--serif);
+  --px: 2px;
+  --dash: color-mix(in srgb, var(--ink) 34%, transparent);
+  --dim: rgba(20, 22, 28, .5);
+  --num: var(--sans);
+}
+/* Cubic 11 has no Hangul / Vietnamese diacritics: those languages keep the game's own heading face. */
+:root[data-skin="pixel"][lang="ko"], :root[data-skin="pixel"][lang="vi"]{ --pxf: var(--serif); }
+
+/* ---------- headings & titles: the ONLY place the pixel face is used ---------- */
+:root[data-skin="pixel"] :is(h1, h2, h3, .wordmark, .tb-mark, .band .serif, .brand):not(.sr-only):not(.roll-name):not(.cert-name){
+  font-family: var(--pxf); font-weight: 400; letter-spacing: 0; -webkit-font-smoothing: none; font-smooth: never;
+}
+/* Cubic 11 is an 11px grid: sizes are multiples of 11 so the pixels stay crisp. */
+:root[data-skin="pixel"] h2{ font-size: 22px; line-height: 1.35; margin: 0 0 12px; }
+:root[data-skin="pixel"] h3{ font-size: 22px; line-height: 1.35; }
+:root[data-skin="pixel"] dialog.spend h3, :root[data-skin="pixel"] .epilogue h3{ font-size: 22px; color: var(--ink); margin: 14px 0 8px; }
+:root[data-skin="pixel"] .modal h2{ font-size: 22px; line-height: 1.4; }
+:root[data-skin="pixel"] .status h2, :root[data-skin="pixel"] .idcard h2{ font-size: 22px; }
+:root[data-skin="pixel"] h1:not(.wordmark):not(.sr-only):not(.roll-name){ font-size: 33px; line-height: 1.3; }
+:root[data-skin="pixel"] .wordmark{ font-size: 66px; line-height: 1.08; letter-spacing: 0; }
+@media (min-width: 700px) { :root[data-skin="pixel"] .wordmark{ font-size: 99px; }
+}
+@media (min-width: 1100px) { :root[data-skin="pixel"] .wordmark{ font-size: 132px; }
+}
+:root[data-skin="pixel"] .tb-mark{ font-size: 22px; font-weight: 400; color: var(--ink); }
+:root[data-skin="pixel"] .top .brand{ font-size: 22px; }
+:root[data-skin="pixel"] h2 small, :root[data-skin="pixel"] h3 small{ font-family: var(--sans); font-size: 12px; color: var(--ink2); letter-spacing: 0; -webkit-font-smoothing: auto; }
+/* numbers: readable face, tabular */
+:root[data-skin="pixel"] :is(.tb-age, .counters b, .money strong, .stat b, .bars .pc, .facts dd, .ending .lived b){
+  font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 700;
+}
+:root[data-skin="pixel"] .tb-age{ font-size: 36px; }
+:root[data-skin="pixel"] .items .mono, :root[data-skin="pixel"] .spend-sum b{ font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* ---------- square, 2px hard borders, two-step hard shadows ---------- */
+:root[data-skin="pixel"] :is(.card, .cert, dialog.sheet, dialog.spend, .modal, .menu, .toast, .mtoast, .scene-banner, .chart svg, .share-grid img,
+  .tree .tn, .chips-l li, .badge, .chip, .pill-s, .fpill, .lifemap .cell, .portrait, code, select, input[type=number], input[name=seed],
+  #journal textarea, .lang-sel, .seg, .cat, .opt, .fact, .odds-line, blockquote){ border-radius: 0; }
+:root[data-skin="pixel"] :is(.card, .cert, dialog.sheet, dialog.spend){
+  border: var(--px) solid var(--px-line); background: var(--card);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-sh), calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-line);
+}
+:root[data-skin="pixel"] .panel{ border-color: var(--px-line); }
+:root[data-skin="pixel"] .cert::before{ border-radius: 0; border: var(--px) dashed var(--dash); }
+:root[data-skin="pixel"] .modal{
+  border: var(--px) solid var(--px-line); background: var(--card);
+  box-shadow: 0 0 0 100vmax var(--dim), var(--px) var(--px) 0 0 var(--px-sh), calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-line);
+}
+:root[data-skin="pixel"] dialog.sheet::backdrop, :root[data-skin="pixel"] dialog.spend::backdrop{ background: rgba(20, 22, 28, .55); }
+:root[data-skin="pixel"] .menu{ border: var(--px) solid var(--px-line); box-shadow: var(--px) var(--px) 0 0 var(--px-sh), calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-line); }
+:root[data-skin="pixel"] .toast{ background: var(--ink); color: var(--paper); border: var(--px) solid var(--px-line); box-shadow: var(--px) var(--px) 0 0 var(--px-sh); }
+:root[data-skin="pixel"] .mtoast{ border: var(--px) solid var(--px-line); border-left-width: 6px; box-shadow: var(--px) var(--px) 0 0 var(--px-sh), calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-line); }
+:root[data-skin="pixel"] :is(.badge, .chip, .pill-s, .cat, .chips-l li, .tree .tn){ border: var(--px) solid var(--px-line); color: var(--ink); background: var(--card); }
+:root[data-skin="pixel"] .badge{ color: var(--gold); border-color: var(--gold); font-weight: 700; }
+:root[data-skin="pixel"] .chip.up{ color: var(--good); } :root[data-skin="pixel"] .chip.down{ color: var(--bad); }
+:root[data-skin="pixel"] .chip{ border-width: 1px; border-style: solid; border-color: var(--dash); }
+:root[data-skin="pixel"] .pill-s{ background: color-mix(in srgb, var(--stamp) 14%, var(--card)); color: var(--ink); border-color: var(--stamp); }
+:root[data-skin="pixel"] code{ background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-skin="pixel"] .fact, :root[data-skin="pixel"] .odds-line{ border-left: 6px solid var(--stamp); border-top: var(--px) dashed var(--dash); border-bottom: var(--px) dashed var(--dash); border-right: var(--px) dashed var(--dash);
+  background: color-mix(in srgb, var(--stamp) 9%, var(--card)); }
+:root[data-skin="pixel"] blockquote{ border-left: 6px solid var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--card)); }
+:root[data-skin="pixel"] .prompt{ border-left: 6px solid var(--bad); }
+:root[data-skin="pixel"] :is(select, input[type=number], input[name=seed], .lang-sel, #journal textarea){ border: var(--px) solid var(--px-line); background: var(--card); color: var(--ink); }
+:root[data-skin="pixel"] .portrait{ border: var(--px) solid var(--px-line); background: color-mix(in srgb, var(--stamp) 14%, var(--card)); }
+:root[data-skin="pixel"] .scene-banner :is(.scene-label, .scene-year){ background: rgba(20, 22, 28, .85); color: #fff; border-radius: 0; }
+:root[data-skin="pixel"] .scene-banner{ border: var(--px) solid var(--px-line); box-shadow: var(--px) var(--px) 0 0 var(--px-sh); }
+:root[data-skin="pixel"] .lifemap .cell{ border: var(--px) solid var(--dash); }
+:root[data-skin="pixel"] .lifemap .cell.on{ background: var(--stamp); border-color: var(--px-line); }
+:root[data-skin="pixel"] .lifemap .cell.e0{ outline: var(--px) solid var(--accent); outline-offset: 1px; }
+:root[data-skin="pixel"] .chart svg{ border: var(--px) solid var(--px-line); }
+:root[data-skin="pixel"] .fpill:not([aria-checked="true"], [aria-pressed="true"]) small{ color: var(--ink2); }  /* a selected pill keeps style.css's inherited (paper) hint colour on its dark --ink fill */
+
+/* band headers (certificate / ID card) */
+:root[data-skin="pixel"] .band{ background: var(--band); color: var(--band-ink); }
+:root[data-skin="pixel"] .band .serif{ letter-spacing: 0; font-size: 22px; }
+:root[data-skin="pixel"] .band.small .serif{ font-size: 22px; }
+:root[data-skin="pixel"] .band.dark{ background: var(--band); }
+
+/* ---------- dashed dividers ---------- */
+:root[data-skin="pixel"] :is(th, td){ border-bottom: var(--px) dashed var(--dash); }
+:root[data-skin="pixel"] th{ background: var(--card); }
+:root[data-skin="pixel"] .log .yr, :root[data-skin="pixel"] .items .item, :root[data-skin="pixel"] .peers li, :root[data-skin="pixel"] .alloc-row, :root[data-skin="pixel"] .fam div, :root[data-skin="pixel"] .pace{ border-bottom: var(--px) dashed var(--dash); }
+:root[data-skin="pixel"] .foot, :root[data-skin="pixel"] .cert-foot, :root[data-skin="pixel"] .folio, :root[data-skin="pixel"] .money{ border-top: var(--px) dashed var(--dash); }
+:root[data-skin="pixel"] .log .yr:last-child{ border-bottom: 0; }
+:root[data-skin="pixel"] .axis{ stroke: var(--dash); }
+
+/* ---------- buttons: hard border + hard shadow, they sink when pressed. Data areas never move on hover. ---------- */
+:root[data-skin="pixel"] :is(button, .btn):where(:not(.link, .star)){
+  border: var(--px) solid var(--px-line); border-radius: 0; background: var(--card); color: var(--ink);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-line); transition: none;
+}
+:root[data-skin="pixel"] :is(button, .btn):where(:not(.link, .star, .primary, .cta, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])):hover{ background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+:root[data-skin="pixel"] :is(button, .btn):where(:not(.link, .star)):active{ transform: translate(var(--px), var(--px)); box-shadow: none; }
+:root[data-skin="pixel"] button.ghost, :root[data-skin="pixel"] .pill{ background: var(--card); }
+:root[data-skin="pixel"] button.primary{ background: var(--ink); color: var(--paper); }
+:root[data-skin="pixel"] button.primary:hover{ background: color-mix(in srgb, var(--accent) 30%, var(--ink)); }
+:root[data-skin="pixel"] .cta{ background: var(--accent); color: var(--accent-ink); border-color: var(--px-line); font-size: 1.05rem; box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-line); }
+:root[data-skin="pixel"] .cta:hover{ background: var(--accent); filter: brightness(1.08); }
+:root[data-skin="pixel"] .cta > span[aria-hidden]{ display: none; } /* the trailing arrow is decoration; the pixel button already reads as the primary action */
+:root[data-skin="pixel"] .cta:active{ transform: translate(calc(var(--px) * 2), calc(var(--px) * 2)); }
+:root[data-skin="pixel"] button[aria-pressed="true"], :root[data-skin="pixel"] button[aria-checked="true"], :root[data-skin="pixel"] button[aria-selected="true"]{
+  background: var(--ink); color: var(--paper); border-color: var(--px-line); transform: translate(var(--px), var(--px)); box-shadow: none;
+}
+:root[data-skin="pixel"] button.link{ border: 0; box-shadow: none; background: transparent; color: var(--ink); }
+:root[data-skin="pixel"] .ev .star{ border: 0; box-shadow: none; background: transparent; }
+:root[data-skin="pixel"] button:disabled{ opacity: .5; box-shadow: none; }
+:root[data-skin="pixel"] .menu button, :root[data-skin="pixel"] .menu .pill{ border: 0; box-shadow: none; transform: none; }
+:root[data-skin="pixel"] .menu button:hover{ background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+:root[data-skin="pixel"] .seg{ border: var(--px) solid var(--px-line); box-shadow: var(--px) var(--px) 0 0 var(--px-line); background: var(--card); }
+:root[data-skin="pixel"] .seg button{ border: 0; border-right: var(--px) dashed var(--dash); box-shadow: none; transform: none; background: transparent; }
+:root[data-skin="pixel"] .seg button:last-child{ border-right: 0; }
+:root[data-skin="pixel"] .seg button[aria-checked="true"], :root[data-skin="pixel"] .seg button[aria-selected="true"]{ background: var(--ink); color: var(--paper); transform: none; }
+:root[data-skin="pixel"] .seg button:active{ transform: none; background: color-mix(in srgb, var(--accent) 24%, var(--card)); }
+:root[data-skin="pixel"] button:focus-visible, :root[data-skin="pixel"] select:focus-visible, :root[data-skin="pixel"] input:focus-visible, :root[data-skin="pixel"] textarea:focus-visible, :root[data-skin="pixel"] summary:focus-visible, :root[data-skin="pixel"] a:focus-visible{ outline: 3px solid var(--ring); outline-offset: 2px; }
+/* hover never shifts cards, rows, event options or stat rows (only buttons sink on press) */
+:root[data-skin="pixel"] :is(.card, .item, tr, .stat, .opt, .yr, .peers li, .alloc-row):hover{ transform: none; }
+:root[data-skin="pixel"] .fpill:not([aria-pressed="true"]):hover{ transform: none; }  /* a pressed (sunk) toggle must stay sunk while hovered */
+
+/* ---------- chrome ---------- */
+:root[data-skin="pixel"] .topbar{ border-bottom: 4px solid var(--px-line); box-shadow: 0 4px 0 0 var(--px-sh); background: var(--paper); }
+:root[data-skin="pixel"] .tb-prog{ height: 10px; border: var(--px) solid var(--px-line); background: var(--card); }
+:root[data-skin="pixel"] .tb-prog i{ background: var(--accent); }
+:root[data-skin="pixel"] .dots{ color: var(--accent-text); }  /* gold fill colour (opt2 light) fails as text; the dots are text */
+:root[data-skin="pixel"] .sep{ color: var(--accent-text); }
+:root[data-skin="pixel"] :is(.kicker-line, .kicker){ color: var(--accent-text); font-weight: 700; }
+:root[data-skin="pixel"] .bars .bar{ height: 14px; border: var(--px) solid var(--px-line); background: var(--card); border-radius: 0; }
+:root[data-skin="pixel"] .bars .bar i, :root[data-skin="pixel"] .bars .other .bar i{ background: var(--stamp); }
+:root[data-skin="pixel"] .bars .other .bar i{ background: color-mix(in srgb, var(--stamp) 55%, var(--card)); }
+:root[data-skin="pixel"] .stat .bar{ height: 14px; border: var(--px) solid var(--px-line); background: var(--card); border-radius: 0; }
+:root[data-skin="pixel"] .stat .bar i{ transition: width .4s steps(10); }
+:root[data-skin="pixel"] .autobar{ height: 10px; border: var(--px) solid var(--px-line); background: var(--card); }
+:root[data-skin="pixel"] .autobar i{ background: var(--accent); }
+:root[data-skin="pixel"] .muted, :root[data-skin="pixel"] .cap, :root[data-skin="pixel"] .lbl{ color: var(--ink2); }
+:root[data-skin="pixel"] .cap, :root[data-skin="pixel"] .lbl, :root[data-skin="pixel"] .la, :root[data-skin="pixel"] .opt .num{ color: var(--ink2); }
+:root[data-skin="pixel"] .home .odds{ margin-top: 140px; }
+:root[data-skin="pixel"] .ev-bad span{ color: var(--bad); } :root[data-skin="pixel"] .ev-decision span{ color: var(--stamp); }
+:root[data-skin="pixel"] .cause-line{ color: var(--accent-text); }
+:root[data-skin="pixel"] .toasts .mtoast.mt-big{ border-left-color: var(--gold); } :root[data-skin="pixel"] .toasts .mtoast.mt-sad{ border-left-color: var(--bad); }
+:root[data-skin="pixel"] .spend .tabs button[aria-selected="true"]{ background: var(--ink); color: var(--paper); }
+:root[data-skin="pixel"] .spend .item.sell b{ color: var(--bad); }
+:root[data-skin="pixel"] .spend-hint{ border-left: 6px solid var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--card)); }
+:root[data-skin="pixel"] .spend-invest{ border: var(--px) dashed var(--dash); border-radius: 0; }
+:root[data-skin="pixel"] .opt{ border: var(--px) solid var(--px-line); background: var(--card); box-shadow: var(--px) var(--px) 0 0 var(--px-line); padding: 10px 12px; }
+:root[data-skin="pixel"] .opt.pre{ border-color: var(--accent); box-shadow: var(--px) var(--px) 0 0 var(--accent); }
+:root[data-skin="pixel"] .opt small{ color: var(--ink2); }
+:root[data-skin="pixel"] .opt .num{ font-family: var(--num); font-weight: 700; font-variant-numeric: tabular-nums; }
+:root[data-skin="pixel"] .alloc-row input{ width: 5em; }
+
+/* ================================================================================================
+   RPG parts (opt2) — dialog box, HP bars, pixel icons
+   ================================================================================================ */
+:root[data-skin="pixel"]{
+  --ico-size: 16px;
+}
+/* pixel icons painted from the self-made masks */
+:root[data-skin="pixel"] :is(.stat > span:first-child, .money .muted, .dec-head .kicker, .modal > .kicker, #spend, #invest, #house, #loan, #annuity)::before{
+  content: ""; display: inline-block; flex: none; width: var(--ico-size); height: var(--ico-size); background: currentColor;
+  -webkit-mask: var(--i, none) center / contain no-repeat; mask: var(--i, none) center / contain no-repeat; image-rendering: pixelated; vertical-align: -2px; margin-right: 8px;
+}
+/* HP-style stat bars: 10 chunky segments, icon + label, tabular value */
+:root[data-skin="pixel"] .stats{ grid-template-columns: 7em 1fr 2.4em; }  /* main v0.13.1: .stat is a subgrid of .stats */
+:root[data-skin="pixel"] .stat > span:first-child{ display: inline-flex; align-items: center; white-space: nowrap; }
+:root[data-skin="pixel"] .stats .stat:nth-child(1) > span:first-child::before{ --i: var(--ico-heart); color: var(--good); }
+:root[data-skin="pixel"] .stats .stat:nth-child(2) > span:first-child::before{ --i: var(--ico-smile); color: var(--gold); }
+:root[data-skin="pixel"] .stats .stat:nth-child(3) > span:first-child::before{ --i: var(--ico-bulb); color: var(--stamp); }
+:root[data-skin="pixel"] .stats .stat:nth-child(4) > span:first-child::before{ --i: var(--ico-people); color: var(--bad); }
+:root[data-skin="pixel"] .stat .bar{ position: relative; height: 18px; overflow: hidden; }
+:root[data-skin="pixel"] .stat .bar::after, :root[data-skin="pixel"] .tb-prog::after{
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--card) calc(10% - 2px) 10%);
+}
+:root[data-skin="pixel"] .tb-prog{ position: relative; }
+:root[data-skin="pixel"] .tb-prog::after{ background: repeating-linear-gradient(90deg, transparent 0 calc(8.3333% - 2px), var(--card) calc(8.3333% - 2px) 8.3333%); }
+/* money rows get coins / chest / house / warning / tag icons */
+:root[data-skin="pixel"] .money .muted{ display: inline-flex; align-items: center; }
+:root[data-skin="pixel"] .money > div:nth-child(1) .muted::before{ --i: var(--ico-coin); color: var(--gold); }
+:root[data-skin="pixel"] .money > div:nth-child(2) .muted::before{ --i: var(--ico-coin); color: var(--ink2); }
+:root[data-skin="pixel"] .money > div:nth-child(3) .muted::before{ --i: var(--ico-chest); color: var(--stamp); }
+:root[data-skin="pixel"] .money > div:nth-child(4) .muted::before{ --i: var(--ico-house); color: var(--good); }
+:root[data-skin="pixel"] .money > div:nth-child(5) .muted::before{ --i: var(--ico-warn); color: var(--bad); }
+:root[data-skin="pixel"] .money > div:nth-child(6) .muted::before{ --i: var(--ico-tag); color: var(--accent); }
+:root[data-skin="pixel"] #spend::before{ --i: var(--ico-coin); color: var(--gold); margin-right: 8px; }
+:root[data-skin="pixel"] #invest::before{ --i: var(--ico-chest); }
+:root[data-skin="pixel"] #house::before{ --i: var(--ico-house); }
+:root[data-skin="pixel"] #loan::before{ --i: var(--ico-tag); }
+:root[data-skin="pixel"] #annuity::before{ --i: var(--ico-scroll); }
+:root[data-skin="pixel"] .fin-btns button::before{ --ico-size: 14px; margin-right: 4px; }
+:root[data-skin="pixel"] .fin-btns button{ overflow: visible; }
+
+/* RPG dialog box: notched pixel border, double inner line, title bar, cursor on the options */
+:root[data-skin="pixel"] :is(.modal, dialog.spend, dialog.sheet){
+  border: 0; padding-top: 0; padding-bottom: 20px;
+  box-shadow: 0 -4px 0 0 var(--px-line), 0 4px 0 0 var(--px-line), -4px 0 0 0 var(--px-line), 4px 0 0 0 var(--px-line),
+    inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--dash), 8px 8px 0 0 var(--px-sh);
+}
+:root[data-skin="pixel"] .modal.modal{ box-shadow: 0 0 0 100vmax var(--dim), 0 -4px 0 0 var(--px-line), 0 4px 0 0 var(--px-line), -4px 0 0 0 var(--px-line), 4px 0 0 0 var(--px-line),
+    inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--dash), 8px 8px 0 0 var(--px-sh); }
+:root[data-skin="pixel"] :is(.dec-head, .modal > .kicker, .sheet-head){
+  margin: 0 -22px 16px; padding: 10px 22px; background: var(--band); color: var(--band-ink); align-items: center;
+}
+:root[data-skin="pixel"] dialog.spend .sheet-head{ margin: 0 -20px 12px; padding: 10px 20px; }
+:root[data-skin="pixel"] .modal > .kicker{ display: flex; margin: 0 -22px 16px; }
+:root[data-skin="pixel"] :is(.dec-head .kicker, .modal > .kicker){ color: var(--band-ink); }
+:root[data-skin="pixel"] .dec-head .mono{ color: var(--band-ink); font-family: var(--num); font-variant-numeric: tabular-nums; margin-left: auto; }
+:root[data-skin="pixel"] .dec-head .kicker::before, :root[data-skin="pixel"] .modal > .kicker::before{ --i: var(--ico-star); }
+:root[data-skin="pixel"] :is(.dec-head .kicker, .modal > .kicker, .sheet-head h2)::before{ color: var(--accent); }
+/* opt2: coin in the sheet title (gold) */
+:root[data-skin="pixel"] .sheet-head h2::before{ content: ""; display: inline-block; width: 16px; height: 16px; background: var(--accent); -webkit-mask: var(--ico-coin) center / contain no-repeat; mask: var(--ico-coin) center / contain no-repeat; margin-right: 8px; vertical-align: -2px; }
+:root[data-skin="pixel"] .sheet-head h2{ color: var(--band-ink); margin: 0; }
+:root[data-skin="pixel"] .sheet-head .muted{ color: var(--band-ink); }
+:root[data-skin="pixel"] .modal h2{ margin: 4px 0 8px; }
+:root[data-skin="pixel"] .fact{ position: relative; padding-left: 44px; }
+:root[data-skin="pixel"] .fact::before{
+  content: ""; position: absolute; left: 12px; top: 10px; width: 20px; height: 20px; background: var(--stamp);
+  -webkit-mask: var(--ico-scroll) center / contain no-repeat; mask: var(--ico-scroll) center / contain no-repeat;
+}
+:root[data-skin="pixel"] .opts{ gap: 12px; }
+:root[data-skin="pixel"] .opt{ position: relative; grid-template-columns: 2.2em 1fr; }
+:root[data-skin="pixel"] .opt .num{
+  display: grid; place-items: center; width: 1.6em; height: 1.6em; padding: 0; background: var(--ink); color: var(--paper); font-size: 13px;
+}
+:root[data-skin="pixel"] .opt::before{
+  content: ""; position: absolute; left: -20px; top: 14px; width: 10px; height: 14px; background: var(--accent); opacity: 0;
+  clip-path: polygon(0 0, 4px 0, 4px 2px, 6px 2px, 6px 4px, 8px 4px, 8px 6px, 10px 6px, 10px 8px, 8px 8px, 8px 10px, 6px 10px, 6px 12px, 4px 12px, 4px 14px, 0 14px);
+}
+:root[data-skin="pixel"] .opt:hover::before, :root[data-skin="pixel"] .opt:focus-visible::before, :root[data-skin="pixel"] .opt.pre::before{ opacity: 1; }
+:root[data-skin="pixel"] .opt:hover .num, :root[data-skin="pixel"] .opt:focus-visible .num, :root[data-skin="pixel"] .opt.pre .num{ background: var(--accent); color: var(--accent-ink); }
+:root[data-skin="pixel"] .opt:hover{ background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+/* shop list in the spend sheet: price tags */
+:root[data-skin="pixel"] .items .buy > .mono{
+  display: inline-flex; align-items: center; padding: 2px 8px; border: var(--px) solid var(--px-line); background: color-mix(in srgb, var(--gold) 14%, var(--card));
+}
+:root[data-skin="pixel"] .items .buy > .mono::before{
+  content: ""; width: 12px; height: 12px; margin-right: 6px; background: var(--gold); -webkit-mask: var(--ico-coin) center / contain no-repeat; mask: var(--ico-coin) center / contain no-repeat;
+}
+:root[data-skin="pixel"] .item.off{ opacity: 1; }
+:root[data-skin="pixel"] .item.off > div:first-child{ opacity: .6; }
+:root[data-skin="pixel"] .item.off .buy > .mono{ opacity: .6; }
+:root[data-skin="pixel"] .spend .tabs{ margin: 12px 0; }
+:root[data-skin="pixel"] .wordmark em{ color: inherit; }
+:root[data-skin="pixel"] .wordmark{ text-shadow: 4px 4px 0 var(--px-sh); }
+
+@media (max-width: 440px) {
+  :root[data-skin="pixel"] .tb-age{ font-size: 33px; }
+  :root[data-skin="pixel"] .modal, :root[data-skin="pixel"] dialog.spend{ box-sizing: border-box; }
+  :root[data-skin="pixel"] .stats{ grid-template-columns: 6.4em 1fr 2.2em; }
+  :root[data-skin="pixel"] .opt::before{ display: none; }
+}
+@media (max-width: 700px) {
+  :root[data-skin="pixel"] dialog.spend{ border-radius: 0; }
+  :root[data-skin="pixel"] dialog.spend, :root[data-skin="pixel"] .modal{ margin-bottom: 4px; }
+}
+
+
+/* ---------- skin switch 「經典／像素」 in the pixel skin: square pixel pill ---------- */
+:root[data-skin="pixel"] .skin-switch{ border: var(--px) solid var(--px-line); border-radius: 0; box-shadow: var(--px) var(--px) 0 0 var(--px-line); }
+:root[data-skin="pixel"] .skin-switch button{ border-radius: 0; }

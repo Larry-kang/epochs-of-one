@@ -115,7 +115,7 @@ test('offline: after first load the game (incl. fonts) is playable with network 
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   // the precache fills asynchronously after install; under a loaded CI box it can lag, so wait for it (was flaky)
   const cached = () => page.evaluate(async () => { const out: string[] = []; for (const k of await caches.keys()) out.push(...(await (await caches.open(k)).keys()).map((r) => r.url)); return out; });
-  await expect.poll(async () => (await cached()).filter((u) => u.endsWith('.woff2')).length, { timeout: 30000, intervals: [250, 500, 1000] }).toBe(5);
+  await expect.poll(async () => (await cached()).filter((u) => u.endsWith('.woff2')).length, { timeout: 30000, intervals: [250, 500, 1000] }).toBe(6);
   await expect.poll(async () => (await cached()).length, { timeout: 30000 }).toBeGreaterThan(200);
   await context.setOffline(true);
   await toBirth(page, 'offline-1', { year: 1975 });
