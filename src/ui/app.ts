@@ -29,7 +29,7 @@ import { seedFromBytes, SEED_RE } from '../engine/rng/streams.ts';
 import { PARAMS } from '../engine/params.ts';
 import { loadSave, writeSave, clearSave, pastLives, addPastLife, storageAvailable, type PastLife, type PastRecord } from '../storage/save.ts';
 import type { CountryIndex, CountryRec } from '../engine/data/types.ts';
-import { birthShares, allShares, sharePct } from './logic/odds.ts';
+import { birthShares, allShares, sharePct, birthOriginKey } from './logic/odds.ts';
 import { ERA_CHOICES, resolveEra, oddsRange, type EraChoice } from './logic/era.ts';
 import { rollIntervals, rollSequence } from './logic/roll.ts';
 import { registryNo, folioLines } from './logic/cert.ts';
@@ -364,6 +364,7 @@ async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): P
   const ys = yearShare(s.born.iso, s.born.year);
   const country = nameOf(s.born.iso);
   const gdp = seriesAt(bundle().country(s.born.iso).series.gdpPcPpp, s.born.year).v;
+  const originKey = birthOriginKey(cfg); // v0.24.0: only on a random start
   const dots = '●'.repeat(s.born.quintile) + '○'.repeat(5 - s.born.quintile);
   view(`<div class="cert-page">
 <h1 tabindex="-1" class="sr-only">${esc(t('birthTitle'))}</h1>
@@ -386,6 +387,7 @@ async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): P
       <div><dt>${esc(t('f_gdp'))}</dt><dd>${esc(moneyUsd(gdp))}</dd></div>
     </dl>
     <p class="odds-line">${esc(t('certOdds', { p: sharePct(ys.p), country, n: ys.one.toLocaleString(locale()) }))}</p>
+    ${originKey ? `<p class="odds-line small" id="b-origin">${esc(t(originKey))}</p>` : ''}
     <p class="mono cap">${esc(t('oddsCaption', { total: fmtThousands(birthShares(index, s.born.year, s.born.year).total) }))} · ${esc(t('seedWord'))} <code id="seed">${esc(s.seed)}</code></p>
   </div>
   <footer class="cert-foot"><button class="ghost" id="back" aria-label="${esc(t('home'))}">${esc(t('homeBack'))}</button><button class="ghost" id="reroll">${esc(t('reroll'))}</button><button class="ghost" id="share-birth">${esc(t('shareBirth'))}</button><button class="cta" id="begin">${esc(t('startThis'))} <span aria-hidden="true">→</span></button></footer>
