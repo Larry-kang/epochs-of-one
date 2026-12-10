@@ -160,7 +160,6 @@
   "77:ev_old_classmate_dies",
   "77:fl_anniversary",
   "78:ev_heat_stroke",
-  "79:illness",
   "79:ev_spouse_hospital",
   "80:ch_d_driving_old_keep",
   "80:fl_birthday_old",
@@ -178,6 +177,6 @@
   178978.2,
   275112.02,
   182073.57,
-  84281.01
+  84965.68
  ]
 }

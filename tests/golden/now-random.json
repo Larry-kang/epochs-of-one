@@ -107,7 +107,6 @@
   "44:promotion",
   "45:ev_sibling_wedding",
   "45:ev_tax_refund",
-  "46:ch_treat_treat",
   "46:ev_coworker_leaves",
   "46:ev_parent_sick",
   "47:ev_kid_trouble",
@@ -124,6 +123,6 @@
   2254.81,
   44959.96,
   129352.63,
-  204905.77
+  207321.22
  ]
 }
