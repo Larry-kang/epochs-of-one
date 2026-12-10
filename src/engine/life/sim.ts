@@ -52,7 +52,7 @@ export function makeBundle(index: CountryIndex, demo: (iso: Iso3) => Demography,
 
 /** 'future' (batch 1): births after nowYear up to the last projected WPP year (UN medium variant → 推估). */
 export type Era = { kind: 'now' } | { kind: 'past'; year: number | 'random' } | { kind: 'future'; year: number | 'random' };
-export interface LifeConfig { seed: string; era: Era; nowYear: number; constraints?: BirthConstraints; id?: string; engineVersion: string; /** v0.8.0: auto focus policy (comparison lives, MC) */ autoFocus?: boolean; /** v0.8.0: auto spending habits */ autoSpend?: boolean; /** C0: occupation system (v0.9.0) */ occ?: boolean; /** C0: legacy save continues in the occupation system from this age */ occFrom?: number; /** L2/L3 (v0.11.0): conscription + institutions marker for new lives */ l2?: boolean; /** L2/L3: a pre-v0.11.0 save gets conscription + institutions only from this age (replayed years stay identical) */ l2From?: number; /** v0.18.0 (item 4): random birthplace weighted by mid-year population instead of births */ by?: 'pop' }
+export interface LifeConfig { seed: string; era: Era; nowYear: number; constraints?: BirthConstraints; id?: string; engineVersion: string; /** v0.8.0: auto focus policy (comparison lives, MC) */ autoFocus?: boolean; /** v0.8.0: auto spending habits */ autoSpend?: boolean; /** C0: occupation system (v0.9.0) */ occ?: boolean; /** C0: legacy save continues in the occupation system from this age */ occFrom?: number; /** L2/L3 (v0.11.0): conscription + institutions marker for new lives */ l2?: boolean; /** L2/L3: a pre-v0.11.0 save gets conscription + institutions only from this age (replayed years stay identical) */ l2From?: number; /** v0.18.0 (item 4): random birthplace weighted by mid-year population instead of births */ by?: 'pop'; /** v0.24.0: health-recovery marker for new lives */ hr?: boolean; /** v0.24.0: a pre-v0.24.0 save keeps the old health dynamics before this age (replayed years stay identical) */ hrFrom?: number }
 
 const tableCache = new Map<string, AnnualTable>();
 export function tableFor(data: DataBundle, s: LifeState): AnnualTable {
@@ -108,7 +108,7 @@ export function newLife(data: DataBundle, cfg: LifeConfig): LifeState | Infeasib
     mode: 'normal', sandbox, phase: 'birth',
     born: { iso: b.iso, year, urban: b.urban, quintile: b.quintile, sex: b.sex, pct: b.pct, lifeTableYear: ltYear, estimated },
     cur: b.iso, age: 0, stats, name: fam.name, family: fam.family, career, econ: { cash: 0, incomeReal: 0, pct: b.pct, employed: false, earnSum: 0, earnN: 0, annuity: 0, retired: false },
-    portfolio: emptyPortfolio(), credit: emptyCredit(), loans: [], flags: { ...(cfg.autoFocus ? { autoFocus: true } : {}), ...(cfg.autoSpend ? { autoSpend: true } : {}), ...(cfg.occ ? { occ: true } : {}), ...(cfg.occFrom !== undefined ? { occFrom: cfg.occFrom } : {}), ...(cfg.l2From !== undefined ? { l2From: cfg.l2From } : {}) }, actions: [], years: [], events: [],
+    portfolio: emptyPortfolio(), credit: emptyCredit(), loans: [], flags: { ...(cfg.autoFocus ? { autoFocus: true } : {}), ...(cfg.autoSpend ? { autoSpend: true } : {}), ...(cfg.occ ? { occ: true } : {}), ...(cfg.occFrom !== undefined ? { occFrom: cfg.occFrom } : {}), ...(cfg.l2From !== undefined ? { l2From: cfg.l2From } : {}), ...(cfg.hrFrom !== undefined ? { hrFrom: cfg.hrFrom } : {}) }, actions: [], years: [], events: [],
   };
 }
 
@@ -124,7 +124,7 @@ export function focusInForce(flags: LifeState['flags']): FocusFx | undefined {
   return focusEffects(eff as Record<string, number>);
 }
 /** adult mortality multiplier applied to this year's draw: 1 (the calibrated baseline) unless a focus is in force */
-export function hazardMult(s: LifeState): number { const fx = focusInForce(s.flags); return fx ? healthHazard(s.stats.health, s.age, fx) : 1; }
+export function hazardMult(s: LifeState): number { const fx = focusInForce(s.flags); return fx ? healthHazard(s.stats.health, s.age, fx, s.flags) : 1; }
 export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem): LifeState {
   if (s.death) return s;
   const age = s.age;
@@ -305,7 +305,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       for (const [k, v] of Object.entries(fx.fx) as [keyof typeof stats, number][]) stats[k] += v;
       if (inLabor && !unemployed) { income *= fx.incomeMult; if (fx.learnGrowth > 0) career.mult *= 1 + fx.learnGrowth; }
       { const b = Number(flags.bond ?? 50); flags.bond = Math.round(Math.max(0, Math.min(100, b + fx.bondAdd - 0.08 * (b - 50))) * 10) / 10; } // bond drifts back toward 50 unless tended
-      flags.fcLast = JSON.stringify({ inc: Math.round((fx.incomeMult - 1) * 100), grow: Math.round(fx.learnGrowth * 1000) / 10, promo: Math.round((fx.promoMult - 1) * 100), hz: Math.round((healthHazard(stats.health, age, fx) - 1) * 100), cost: Math.round(fx.costShare * 100), marry: Math.round(fx.marryAdd * 100), bond: fx.bondAdd, school: Math.round(fx.schoolAdd * 1000) / 10, part: Math.round(fx.parttime * 100) });
+      flags.fcLast = JSON.stringify({ inc: Math.round((fx.incomeMult - 1) * 100), grow: Math.round(fx.learnGrowth * 1000) / 10, promo: Math.round((fx.promoMult - 1) * 100), hz: Math.round((healthHazard(stats.health, age, fx, flags) - 1) * 100), cost: Math.round(fx.costShare * 100), marry: Math.round(fx.marryAdd * 100), bond: fx.bondAdd, school: Math.round(fx.schoolAdd * 1000) / 10, part: Math.round(fx.parttime * 100) });
       if (partTime && fx.parttime > 0) income *= 1 + fx.parttime;
       focusCost = fx.costShare * Math.max(0, income);
       if (inLabor && !unemployed && age >= 22 && age <= 58 && fx.jobMult > 1 && stream(s.seed, 'focus', age).next() < 0.04 * (fx.jobMult - 1)) {

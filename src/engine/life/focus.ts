@@ -138,8 +138,15 @@ export const allocKey = (a: Alloc) => Object.keys(weights(a)).sort().join('+');
  *  event system next to illness and the ageing drift). Without it adult health only ever fell (illness −12, treatment −6/−18,
  *  −1/yr after 50): the no-focus mean was ≈35 at 60 and ≈7 at 80. With it the mean stays ≈75 to 50 and settles near 62 in old age. */
 export const HEALTH_SET = 80, HEALTH_RECOVERY = 0.1, HEALTH_ADULT = 18;
-export function healthRecovery(health: number, age: number): number {
-  return age >= HEALTH_ADULT ? HEALTH_RECOVERY * (HEALTH_SET - health) : 0;
+/** save compatibility: a life saved before v0.24.0 (no hr marker) gets hrFrom = the age it resumes at; its recorded years replay with
+ *  the old dynamics (no recovery, hazard centred on 70) so they stay identical, and only the years after use the new ones */
+export type HrFlags = { hrFrom?: unknown };
+export const legacyHealth = (flags: HrFlags | undefined, age: number) => typeof flags?.hrFrom === 'number' && age < flags.hrFrom;
+export function migrateSaveCfgHR<C extends { hr?: boolean; hrFrom?: number }>(cfg: C, years: number): C {
+  return cfg.hr || cfg.hrFrom !== undefined ? cfg : { ...cfg, hrFrom: years };
+}
+export function healthRecovery(health: number, age: number, flags?: HrFlags): number {
+  return age >= HEALTH_ADULT && !legacyHealth(flags, age) ? HEALTH_RECOVERY * (HEALTH_SET - health) : 0;
 }
 /** health expected at an age for a life with the standard events (the stationary mean of the dynamics above): set point minus
  *  shocks/recovery ≈ 80 − 0.5/0.1 = 75 before 50; after 50 the ageing drift and more frequent illness lower the equilibrium to ≈62,
@@ -152,8 +159,9 @@ export function expectedHealth(age: number): number {
  *  (DeSalvo et al. 2006, J Gen Intern Med 21(3)); we use a modest 6% per 10 stat points, clamped to [0.75, 1.35].
  *  v0.24.0: centred on expectedHealth(age), not a fixed 70 — health falling with age is already in the life table, so a life
  *  with the expected health for its age gets ×1 and the average focus life keeps the table e0 (MC: auto/work/family within ~1%). */
-export function healthHazard(health: number, age: number, fx?: FocusFx): number {
+export function healthHazard(health: number, age: number, fx?: FocusFx, flags?: HrFlags): number {
   if (age < 15) return 1;
-  const hr = Math.min(1.35, Math.max(0.75, 0.94 ** ((health - expectedHealth(age)) / 10)));
+  const centre = legacyHealth(flags, age) ? 70 : expectedHealth(age);
+  const hr = Math.min(1.35, Math.max(0.75, 0.94 ** ((health - centre) / 10)));
   return hr * (fx?.hazardMult ?? 1);
 }

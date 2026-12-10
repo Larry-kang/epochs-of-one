@@ -134,7 +134,7 @@ export const contentEvents: EventSystem = {
     const r = stream(c.seed, 'events', c.age);
     const o: EventOut = { stats: { ...c.stats }, cash: c.cash, income: c.income, pct: c.pct, flags: { ...c.flags }, fired: [], careerMult: c.careerMult };
     if (c.age >= 50) o.stats.health -= 1; // gentle ageing drift (design)
-    o.stats.health += healthRecovery(c.stats.health, c.age); // v0.24.0 natural recovery toward the adult set point
+    o.stats.health += healthRecovery(c.stats.health, c.age, c.flags); // v0.24.0 natural recovery toward the adult set point
     // one draw per event per year (stable sequences), plus a per-year random order so the cap does not favour list position
     const u = EVENTS.map(() => r.next());
     const key = EVENTS.map(() => r.next());
