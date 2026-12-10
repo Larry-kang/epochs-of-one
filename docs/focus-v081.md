@@ -10,6 +10,7 @@ Baseline MC: main 4498469 (before). Script: scripts/focus-mc.test.ts
 - **family**: marriage odds +14 pt × W (was 5); divorce hazard × (1 − 0.6W); child target may rise by one (prob 0.3W) but never above
   ⌈TFR / married share⌉ (WPP alignment); stronger happy/social drift; family bond +3W/yr (bond drifts back to 50 by 8%/yr).
 - **health → mortality** (adult only, age ≥ 15, only lives with a focus in force): hazard × 0.94^((health−70)/10), clamped [0.75, 1.35]
+  (v0.24.0: centre 70 → expectedHealth(age), plus natural health recovery; see docs/health-recovery-v024.md)
   (DeSalvo et al. 2006, *J Gen Intern Med* 21(3): poor vs excellent self-rated health RR ≈ 1.9); health chip × (1 − 0.12W)
   (Arem et al. 2015, *JAMA Intern Med* 175(6); Warburton, Nicol & Bredin 2006, *CMAJ* 174(6): 20–30% lower mortality at guideline activity).
   Under-5 mortality untouched; lives without focus (golden seeds, m2 calibration) unchanged.
@@ -18,7 +19,10 @@ Baseline MC: main 4498469 (before). Script: scripts/focus-mc.test.ts
 ## Guardrails
 - Work vs family median lifetime income: TWN +33.2%, USA +33.4%, IND +47.4% (≥ 20% ✔).
 - Learn vs work shape: income 25–34 ≈ 0.89×, 45–54 ≈ 1.07× (different life-cycle shape ✔); lifetime ≈ +5%.
-- Auto focus vs none (TWN 1970, N=60): income and net worth bands pass; e0 within 2%. m2 e0/u5 calibration passes.
+- Auto focus vs none (TWN 1970, N=60): income and net worth bands pass; e0 within 2% at N=60 — but a larger MC later showed focus lives
+  ran 1.6–2.6 y short (health had no recovery, so the multiplier centred on 70 sat near its 1.35 cap). Fixed in v0.24.0 (unreleased):
+  natural recovery + multiplier centred on the expected health for the age → auto/work/family within ~1% of no-focus; see docs/health-recovery-v024.md.
+  m2 e0/u5 calibration passes.
 
 ### v081 (N=200/cell, born 1990, seeds fmc-0..199)
 
