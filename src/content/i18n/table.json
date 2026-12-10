@@ -2606,6 +2606,20 @@ null
 "그해 태어난 아기 중 약 {p}가 {country}에서 태어나, 대략 {n}명 중 1명꼴입니다.",
 null
 ],
+"certOriginBirths": [
+"你的出生地依全球出生數隨機抽出",
+"Your birthplace was drawn at random, weighted by the world's births.",
+"出生地は世界の出生数に比例してランダムに選ばれました。",
+"출생지는 전 세계 출생아 수에 비례해 무작위로 뽑혔습니다.",
+"Nơi sinh của bạn được rút ngẫu nhiên theo số trẻ sinh ra trên toàn thế giới."
+],
+"certOriginPop": [
+"你的出生地依全球人口數隨機抽出",
+"Your birthplace was drawn at random, weighted by the world's population.",
+"出生地は世界の人口に比例してランダムに選ばれました。",
+"출생지는 전 세계 인구에 비례해 무작위로 뽑혔습니다.",
+"Nơi sinh của bạn được rút ngẫu nhiên theo dân số thế giới."
+],
 "f_sex": [
 "性別",
 "Sex",

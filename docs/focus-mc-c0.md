@@ -1,5 +1,8 @@
 ### c0-occ (N=200/cell, born 1990, seeds fmc-0..199)
 
+> v0.24.0 note: the "Mean lifespan" and "Mean final health" columns below predate the health-recovery fix (focus lives were
+> 1.6–2.6 y short of the life table, e.g. TWN 1990 ≈ 71.4 vs table 74.0). Current focus vs life-table e0: docs/health-recovery-v024.md.
+
 | Country | Strategy | Income P10 | Income median | Income P90 | Net worth P10 | Net worth median | Net worth P90 | Mean lifespan | Mean final health | Ever married | Mean children | Mean promotions |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | TWN | work | 512k | 2.43M | 7.59M | -5k | 62k | 613k | 71.4 | 67.5 | 85% | 1.14 | 2.27 |

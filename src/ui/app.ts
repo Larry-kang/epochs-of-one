@@ -23,13 +23,13 @@ import { contentEvents } from '../engine/content/registry.ts';
 import { ITEMS, itemById, itemState, lifestyleAt, LIFESTYLE, ROUTINES, spendOpen, situationSort, sellState, owned, heavyDebt, parentOld, autoHabits, bondOf, showInvestPrompt, type Item } from '../engine/life/spend.ts';
 import { sameSecondConfigs, sameSecond, statusAt } from '../engine/life/sameSecond.ts';
 import { startMusic, stopMusic, musicOn } from './music.ts';
-import { focusStage, chipsFor, activeAlloc, mapToStage, focusEffects, autoAlloc, single, type Stage } from '../engine/life/focus.ts';
+import { focusStage, chipsFor, activeAlloc, mapToStage, focusEffects, autoAlloc, single, migrateSaveCfgHR, type Stage } from '../engine/life/focus.ts';
 import { companions, ranks, summarize } from '../engine/life/companions.ts';
 import { seedFromBytes, SEED_RE } from '../engine/rng/streams.ts';
 import { PARAMS } from '../engine/params.ts';
 import { loadSave, writeSave, clearSave, pastLives, addPastLife, storageAvailable, type PastLife, type PastRecord } from '../storage/save.ts';
 import type { CountryIndex, CountryRec } from '../engine/data/types.ts';
-import { birthShares, allShares, sharePct } from './logic/odds.ts';
+import { birthShares, allShares, sharePct, birthOriginKey } from './logic/odds.ts';
 import { ERA_CHOICES, resolveEra, oddsRange, type EraChoice } from './logic/era.ts';
 import { rollIntervals, rollSequence } from './logic/roll.ts';
 import { registryNo, folioLines } from './logic/cert.ts';
@@ -246,11 +246,11 @@ function submitHome(): void {
   const pick = String(fd.get('country') ?? '');
   const byPop = pick === POP; const iso = byPop ? '' : pick;
   const constraints = iso ? { country: { kind: 'fixed' as const, value: iso }, sex: { kind: 'random' as const }, quintile: { kind: 'random' as const }, urban: { kind: 'random' as const } } : undefined;
-  void birth({ seed, era, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, ...(constraints ? { constraints } : {}), ...(byPop ? { by: 'pop' as const } : {}) }, home.pace, true);
+  void birth({ seed, era, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true, ...(constraints ? { constraints } : {}), ...(byPop ? { by: 'pop' as const } : {}) }, home.pace, true);
 }
 
 // v0.20.0 (item 5 P1, A1): daily theme — same seed and birth year for everyone on a UTC day; never a crisis (year, birthplace)
-const dailyCfg = (seed: string, year: number): LifeConfig => ({ seed, era: { kind: 'past', year }, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true });
+const dailyCfg = (seed: string, year: number): LifeConfig => ({ seed, era: { kind: 'past', year }, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true });
 function dailyToday(): { day: string; seed: string; year: number } {
   const day = utcDay(new Date()), seed = dailySeed(day);
   return pickDaily(day, index.birthYears[0], NOW_YEAR - 1, (y) => { const b = drawBirth(index, dailyCfg(seed, y)); return 'infeasible' in b ? null : b.iso; });
@@ -364,6 +364,7 @@ async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): P
   const ys = yearShare(s.born.iso, s.born.year);
   const country = nameOf(s.born.iso);
   const gdp = seriesAt(bundle().country(s.born.iso).series.gdpPcPpp, s.born.year).v;
+  const originKey = birthOriginKey(cfg); // v0.24.0: only on a random start
   const dots = '●'.repeat(s.born.quintile) + '○'.repeat(5 - s.born.quintile);
   view(`<div class="cert-page">
 <h1 tabindex="-1" class="sr-only">${esc(t('birthTitle'))}</h1>
@@ -386,6 +387,7 @@ async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): P
       <div><dt>${esc(t('f_gdp'))}</dt><dd>${esc(moneyUsd(gdp))}</dd></div>
     </dl>
     <p class="odds-line">${esc(t('certOdds', { p: sharePct(ys.p), country, n: ys.one.toLocaleString(locale()) }))}</p>
+    ${originKey ? `<p class="pace small" id="b-origin">${esc(t(originKey))}</p>` : ''}
     <p class="mono cap">${esc(t('oddsCaption', { total: fmtThousands(birthShares(index, s.born.year, s.born.year).total) }))} · ${esc(t('seedWord'))} <code id="seed">${esc(s.seed)}</code></p>
   </div>
   <footer class="cert-foot"><button class="ghost" id="back" aria-label="${esc(t('home'))}">${esc(t('homeBack'))}</button><button class="ghost" id="reroll">${esc(t('reroll'))}</button><button class="ghost" id="share-birth">${esc(t('shareBirth'))}</button><button class="cta" id="begin">${esc(t('startThis'))} <span aria-hidden="true">→</span></button></footer>
@@ -1167,7 +1169,7 @@ async function replay(cfg: LifeConfig, years: number, acts: Action[]): Promise<L
 }
 // X4: resume the life in progress (deterministic replay of the recorded recipe)
 async function resume(raw: NonNullable<ReturnType<typeof loadSave>>): Promise<void> {
-  const sv = { ...raw, cfg: migrateSaveCfgL2(migrateSaveCfg(raw.cfg, raw.years), raw.years) }; // C0: pre-v0.9.0 saves switch to occupations from here on
+  const sv = { ...raw, cfg: migrateSaveCfgHR(migrateSaveCfgL2(migrateSaveCfg(raw.cfg, raw.years), raw.years), raw.years) }; // C0: pre-v0.9.0 saves switch to occupations from here on; v0.24.0: pre-v0.24 saves keep the old health dynamics for their recorded years
   const s = await replay(sv.cfg, sv.years, sv.actions ?? []);
   if (!s) { clearSave(); intro(); return; }
   if (s.death) { run = { s, cfg: sv.cfg, paceMin: sv.paceMin, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false }; death(false); return; }
@@ -1176,12 +1178,13 @@ async function resume(raw: NonNullable<ReturnType<typeof loadSave>>): Promise<vo
 // H11: reopen a past life's death record
 async function reopen(l: PastLife): Promise<void> {
   if (!l.cfg) { toast(t('reopenNA')); return; }
-  let s = await replay(l.cfg, l.years ?? 200, l.actions ?? []);
+  const cfg = migrateSaveCfgHR(l.cfg, 200); // v0.24.0: a life recorded before health recovery replays with the old health dynamics
+  let s = await replay(cfg, l.years ?? 200, l.actions ?? []);
   if (!s) { toast(t('reopenNA')); return; }
   // v0.8.1: never depend on the recorded year count — if the replay stops short of death, run the life on to its end
   for (let i = 0; i < 200 && !s.death; i++) s = advanceYear(bundle(), s, contentEvents);
   if (!s.death) { toast(t('reopenNA')); return; }
-  run = { s, cfg: l.cfg, paceMin: l.paceMin ?? 60, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false };
+  run = { s, cfg, paceMin: l.paceMin ?? 60, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false };
   death(false, true, l.rec);
 }
 

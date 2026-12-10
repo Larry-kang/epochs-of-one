@@ -1,8 +1,10 @@
 // v0.8.0 yearly focus (single-select since v0.8.1: one chip at a time; older multi-chip saves collapse via single()). Originally the player split the year between a few chips for their life stage; each chip's share is its
 // weight W (shares sum to 1). Recorded as {t:'focus', age, w:{chip: share}} and kept until changed. When the life
 // stage changes, the allocation is mapped onto the closest chips of the new stage (and maps back when the stage
-// returns); each such swap is logged. Game-design content: it never touches the mortality draw. With no focus recorded
-// (and no auto policy) nothing changes, so calibrated lives stay identical.
+// returns); each such swap is logged. Game-design content, with one mortality link (v0.8.1, re-centred v0.24.0): while a focus
+// is in force, adult hazard × healthHazard(health, age), centred on the health expected at that age, so the average focus
+// life keeps the life-table e0 and only above/below-average health moves it. With no focus recorded (and no auto policy)
+// the hazard is exactly ×1, so calibrated lives keep the table.
 import type { Action, Stats } from './state.ts';
 import { h01s } from '../rng/hash01.ts';
 
@@ -132,11 +134,34 @@ export function activeAlloc(actions: Action[], age: number): Record<string, numb
 }
 export const allocKey = (a: Alloc) => Object.keys(weights(a)).sort().join('+');
 
+/** v0.24.0 natural recovery: from 18, health moves HEALTH_RECOVERY of the way back toward HEALTH_SET each year (applied by the
+ *  event system next to illness and the ageing drift). Without it adult health only ever fell (illness −12, treatment −6/−18,
+ *  −1/yr after 50): the no-focus mean was ≈35 at 60 and ≈7 at 80. With it the mean stays ≈75 to 50 and settles near 62 in old age. */
+export const HEALTH_SET = 80, HEALTH_RECOVERY = 0.1, HEALTH_ADULT = 18;
+/** save compatibility: a life saved before v0.24.0 (no hr marker) gets hrFrom = the age it resumes at; its recorded years replay with
+ *  the old dynamics (no recovery, hazard centred on 70) so they stay identical, and only the years after use the new ones */
+export type HrFlags = { hrFrom?: unknown };
+export const legacyHealth = (flags: HrFlags | undefined, age: number) => typeof flags?.hrFrom === 'number' && age < flags.hrFrom;
+export function migrateSaveCfgHR<C extends { hr?: boolean; hrFrom?: number }>(cfg: C, years: number): C {
+  return cfg.hr || cfg.hrFrom !== undefined ? cfg : { ...cfg, hrFrom: years };
+}
+export function healthRecovery(health: number, age: number, flags?: HrFlags): number {
+  return age >= HEALTH_ADULT && !legacyHealth(flags, age) ? HEALTH_RECOVERY * (HEALTH_SET - health) : 0;
+}
+/** health expected at an age for a life with the standard events (the stationary mean of the dynamics above): set point minus
+ *  shocks/recovery ≈ 80 − 0.5/0.1 = 75 before 50; after 50 the ageing drift and more frequent illness lower the equilibrium to ≈62,
+ *  approached at the recovery rate. Fitted to the no-focus MC (tools/c0/focus-e0.test.ts; within ~3 points at every age). */
+export function expectedHealth(age: number): number {
+  return age < 50 ? 75 : 62 + 13 * (1 - HEALTH_RECOVERY) ** (age - 50);
+}
 /** v0.8.1: adult mortality hazard multiplier from the health stat (only for lives with a focus in force; never under 15, so
  *  under-5 mortality is untouched). Self-rated/overall health strongly predicts mortality — poor vs excellent RR ≈ 1.9
- *  (DeSalvo et al. 2006, J Gen Intern Med 21(3)); we use a modest 6% per 10 stat points around 70 (the engine's mean adult health, so the average life is unchanged), clamped to [0.75, 1.35]. */
-export function healthHazard(health: number, age: number, fx?: FocusFx): number {
+ *  (DeSalvo et al. 2006, J Gen Intern Med 21(3)); we use a modest 6% per 10 stat points, clamped to [0.75, 1.35].
+ *  v0.24.0: centred on expectedHealth(age), not a fixed 70 — health falling with age is already in the life table, so a life
+ *  with the expected health for its age gets ×1 and the average focus life keeps the table e0 (MC: auto/work/family within ~1%). */
+export function healthHazard(health: number, age: number, fx?: FocusFx, flags?: HrFlags): number {
   if (age < 15) return 1;
-  const hr = Math.min(1.35, Math.max(0.75, 0.94 ** ((health - 70) / 10)));
+  const centre = legacyHealth(flags, age) ? 70 : expectedHealth(age);
+  const hr = Math.min(1.35, Math.max(0.75, 0.94 ** ((health - centre) / 10)));
   return hr * (fx?.hazardMult ?? 1);
 }

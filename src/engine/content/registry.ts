@@ -4,6 +4,7 @@
 // Repetition control: every event has a cooldown (years) stored in flags `cd:<id>` (0 = once per life).
 import occEvents from '../../content/occ-events.json' with { type: 'json' };
 import { occById } from '../life/occupation.ts';
+import { healthRecovery } from '../life/focus.ts';
 import { CS_EVENT_IDS } from '../life/conscription.ts';
 import { INST_EVENT_IDS } from '../life/institutions.ts';
 import type { EventCtx, EventOut, EventSystem } from '../life/events.ts';
@@ -133,6 +134,7 @@ export const contentEvents: EventSystem = {
     const r = stream(c.seed, 'events', c.age);
     const o: EventOut = { stats: { ...c.stats }, cash: c.cash, income: c.income, pct: c.pct, flags: { ...c.flags }, fired: [], careerMult: c.careerMult };
     if (c.age >= 50) o.stats.health -= 1; // gentle ageing drift (design)
+    o.stats.health += healthRecovery(c.stats.health, c.age, c.flags); // v0.24.0 natural recovery toward the adult set point
     // one draw per event per year (stable sequences), plus a per-year random order so the cap does not favour list position
     const u = EVENTS.map(() => r.next());
     const key = EVENTS.map(() => r.next());
