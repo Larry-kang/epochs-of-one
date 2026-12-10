@@ -387,7 +387,7 @@ async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): P
       <div><dt>${esc(t('f_gdp'))}</dt><dd>${esc(moneyUsd(gdp))}</dd></div>
     </dl>
     <p class="odds-line">${esc(t('certOdds', { p: sharePct(ys.p), country, n: ys.one.toLocaleString(locale()) }))}</p>
-    ${originKey ? `<p class="odds-line small" id="b-origin">${esc(t(originKey))}</p>` : ''}
+    ${originKey ? `<p class="pace small" id="b-origin">${esc(t(originKey))}</p>` : ''}
     <p class="mono cap">${esc(t('oddsCaption', { total: fmtThousands(birthShares(index, s.born.year, s.born.year).total) }))} · ${esc(t('seedWord'))} <code id="seed">${esc(s.seed)}</code></p>
   </div>
   <footer class="cert-foot"><button class="ghost" id="back" aria-label="${esc(t('home'))}">${esc(t('homeBack'))}</button><button class="ghost" id="reroll">${esc(t('reroll'))}</button><button class="ghost" id="share-birth">${esc(t('shareBirth'))}</button><button class="cta" id="begin">${esc(t('startThis'))} <span aria-hidden="true">→</span></button></footer>
