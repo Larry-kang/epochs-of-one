@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { showInvestPrompt } from '../../src/engine/life/spend.ts';
 import { koParticles, setLang, t } from '../../src/ui/i18n.ts';
-import { enCountry } from '../../src/ui/logic/story-grammar.ts';
+import { enCountry, enEdu } from '../../src/ui/logic/story-grammar.ts';
 
 const st = (cash: number, target: Record<string, number> = {}) => ({ econ: { cash }, portfolio: { target } });
 
@@ -42,6 +42,23 @@ describe('v0.13.1 fixes', () => {
     expect(enCountry('Netherlands')).toBe('the Netherlands');
     expect(enCountry('Nigeria')).toBe('Nigeria');
     expect(enCountry('the Gambia')).toBe('the Gambia');
+  });
+
+  it.each([
+    ['primary', 'primary school'],
+    ['secondary', 'high school'],
+    ['vocational', 'vocational school'],
+    ['tertiary', 'university'],
+    ['graduate', 'graduate school'],
+  ] as const)('writes a natural English education summary for %s', (plan, phrase) => {
+    setLang('en');
+    const edu = enEdu(plan, t(`edu_${plan}`));
+    expect(t('ds_edu', { edu }).trim()).toBe(`Studied up to ${phrase}.`);
+  });
+
+  it('uses a complete English sentence when the character never attended school', () => {
+    setLang('en');
+    expect(t('ds_edu_none').trim()).toBe('Never went to school.');
   });
 
   it('has a no-schooling death line in every language', () => {
