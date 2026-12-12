@@ -118,11 +118,16 @@ describe('service worker precache', () => {
   it('fetches with cache: reload, serves navigations network-first and only from its own cache', () => {
     let code = '';
     const p = precachePlugin() as unknown as { generateBundle: (this: { emitFile: (f: { source: string }) => void }, o: unknown, b: Record<string, unknown>) => void };
-    p.generateBundle.call({ emitFile: (f) => { code = f.source; } }, {}, { 'assets/a.js': { type: 'chunk', code: 'x' } });
+    p.generateBundle.call({ emitFile: (f) => { code = f.source; } }, {}, { 'assets/a.js': { type: 'chunk', code: 'x' }, 'index.html': { type: 'asset', source: '<html></html>' } });
     expect(code).toContain("cache: 'reload'");
     expect(code).toContain("e.request.mode === 'navigate'");
     expect(code).toContain('cacheName: CACHE');
     expect(code).not.toContain('c.addAll(FILES)');
+    // Hosted /index.html may redirect to the directory root, producing a
+    // redirected Response that cannot be returned for an offline navigation.
+    expect(code).not.toContain('./index.html');
+    expect(code).toContain("c.put('./', cp)");
+    expect(code).toContain("caches.match('./', {");
   });
 });
 

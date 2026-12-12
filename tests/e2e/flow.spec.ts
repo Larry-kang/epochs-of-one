@@ -118,6 +118,7 @@ test('offline: after first load the game (incl. fonts) is playable with network 
   await expect.poll(async () => (await cached()).filter((u) => u.endsWith('.woff2')).length, { timeout: 30000, intervals: [250, 500, 1000] }).toBe(6);
   await expect.poll(async () => (await cached()).length, { timeout: 30000 }).toBeGreaterThan(200);
   await context.setOffline(true);
+  await page.reload();
   await toBirth(page, 'offline-1', { year: 1975 });
   await begin(page);
   await skipToEnd(page);
