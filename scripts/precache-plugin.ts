@@ -24,10 +24,12 @@ export function precachePlugin(): Plugin {
     apply: 'build',
     generateBundle(_opts, bundle) {
       const publicDir = join(process.cwd(), 'public');
-      const files = new Set<string>(['./', './index.html']);
-      const h = createHash('sha256');
+      // Cache the canonical directory URL: Cloudflare redirects index.html, and
+      // a redirected cached response cannot fulfill an offline navigation.
+      const files = new Set<string>(['./']);
+      const h = createHash('sha256').update('canonical-offline-shell-v1');
       for (const k of Object.keys(bundle).sort()) {
-        files.add('./' + k);
+        if (k !== 'index.html') files.add('./' + k);
         const item = bundle[k]!;
         h.update(k);
         h.update(item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source));
@@ -57,8 +59,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin || e.request.method !== 'GET') return;
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) { const cp = r.clone(); void caches.open(CACHE).then((c) => c.put('./index.html', cp)); } return r; })
-      .catch(() => caches.match('./index.html', { cacheName: CACHE, ignoreVary: true })));
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) { const cp = r.clone(); void caches.open(CACHE).then((c) => c.put('./', cp)); } return r; })
+      .catch(() => caches.match('./', { cacheName: CACHE, ignoreVary: true })));
     return;
   }
   e.respondWith(caches.match(e.request, { cacheName: CACHE, ignoreSearch: true, ignoreVary: true }).then((r) => r || fetch(e.request)));
