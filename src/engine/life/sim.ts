@@ -1,5 +1,5 @@
 import { healthHazard, focusStage, activeAlloc, autoAlloc, mapToStage, focusEffects, allocKey, type FocusFx } from './focus.ts';
-import { buy, sell, autoHabits, bondAdd, LIFESTYLE, lifestyleAt, lifestyleYear, routineOn, ROUTINES, itemById } from './spend.ts';
+import { buy, sell, autoHabits, bondAdd, LIFESTYLE, lifestyleAt, lifestyleYear, routineOn, ROUTINES, itemById, itemState } from './spend.ts';
 import { cohortTfr, wppAt, type WppExtra } from './fertility.ts';
 // Life engine: newLife() + advanceYear() (pure, deterministic given seed + data).
 // Year systems run in fixed order: mortality draw → labor/income → events → finance → record.
@@ -8,7 +8,7 @@ import { seriesAt } from '../data/types.ts';
 import { annualTable, type AnnualTable, MAX_AGE } from '../demography/lifeTable.ts';
 import { sampleBirth, sampleYear, type Birth, type BirthConstraints, NO_CONSTRAINTS, type Infeasible } from '../demography/birth.ts';
 import { incomeAt, sigmaFromGini, type IncomeDist } from '../economy/income.ts';
-import { stream } from '../rng/streams.ts';
+import { rngFromString, stream } from '../rng/streams.ts';
 import { PARAMS } from '../params.ts';
 import { emptyCredit, emptyPortfolio, settleCash } from '../finance/types.ts';
 import type { HousingPension, MarketsData } from '../finance/marketData.ts';
@@ -16,6 +16,7 @@ import { available, type InvestAsset } from '../finance/access.ts';
 import { yearReturns, sigmaOf, lendingRate } from '../finance/returns.ts';
 import { marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
 import { autoInvestTarget } from '../finance/autoInvest.ts';
+import { autoProfile, planAutoCareer, planAutoInvestment, planAutoLifestyle, type AutoJobOffer, type AutoRoutineSetting } from './autoPlan.ts';
 import { clampStat, type Action, type House, type LifeState, type YearRow } from './state.ts';
 import type { PersonalLoan } from '../finance/types.ts';
 import { pmt, creditRule, annuityPayout, houseReturn, pensionFor } from '../finance/credit.ts';
@@ -24,7 +25,7 @@ import { phiInv } from '../math/normal.ts';
 import { EDU_PREMIUM, benefitRate, entryAge, experienceFactor, gradAge, premiumNorm, schoolingOdds, spending, taxRate } from '../economy/household.ts';
 import { makeFamily } from './family.ts';
 import { applyChoice, defaultPick, offersAt } from './choices.ts';
-import { occById, occHazard, occWageF, legacyOcc, maxRung, bizHazard, BIZ, TECH_EXIT, ILLICIT, PRISON_PENALTY, RARE_PATHS, SPACE, ENTRY_GROUPS, incomeGroup, type Biz } from './occupation.ts';
+import { entryDraw, occById, occHazard, occWageF, legacyOcc, maxRung, bizHazard, BIZ, TECH_EXIT, ILLICIT, PRISON_PENALTY, RARE_PATHS, SPACE, ENTRY_GROUPS, incomeGroup, type Biz } from './occupation.ts';
 import type { Career } from './state.ts';
 import { serviceAge, drawService, serviceFrac, csKey, L2_OPTS } from './conscription.ts';
 import { INST, instAt, instStarts, instRef, uniRetakeP, civilAttempts, CIVIL_OCC, EXAM_COUNTRIES, usUninsuredCost, jpNonRegShare, jpRegWage, JP_NONREG_WAGE, JP_NONREG_UNEMP, JP_REG_UNEMP, JP_TO_REGULAR, JP_SPLIT_GROUPS, KR_EARLY } from './institutions.ts';
@@ -161,6 +162,9 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   const eventIds: string[] = [];
   const evs = [...s.events];
   const flags = { ...s.flags };
+  const upgradedAuto = ls.autoPlan === 'on';
+  if (upgradedAuto && age >= 18 && typeof flags.autoProfileSmart !== 'number') flags.autoProfileSmart = stats.smart;
+  const profile = upgradedAuto && typeof flags.autoProfileSmart === 'number' ? autoProfile(s.seed, flags.autoProfileSmart) : undefined;
   const credit = { ...s.credit };
   const emit = (id: string, vars?: Record<string, number | string>) => { eventIds.push(id); evs.push({ age, id, vars }); };
 
@@ -242,6 +246,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       : { stable: 0.95, private: 1, startup: luck, informal: 0.7 }[career.track];
     const careF = career.careUntil !== undefined && age < career.careUntil ? 0.7 : 1;
     const wage = base * eduF * experienceFactor(age - career.workStart!) * career.mult * trackF * (career.city ? 1.15 : 1) * careF * jpWageF;
+    if (upgradedAuto && flags.autoJobHiredAge === age) unemployed = false;
     if (occ?.id === 'prison') { unemployed = true; income = 0; }
     else if (unemployed) { income = benefitRate(c, calYear) * career.lastWage; if (income > 0) est.push('benefit'); }
     else { income = wage * lag; career.lastWage = wage; }
@@ -348,7 +353,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     consumption = Math.max(0, consumption + lsy.cost * d.mean);
     for (const [k, v] of Object.entries(lsy.fx) as [keyof typeof stats, number][]) stats[k] += v;
     const auto = flags.autoSpend || ls.auto === 'on' ? autoHabits(s) : [];
-    for (const id of ROUTINES) {
+    for (const id of upgradedAuto && ls.autoLifestyle !== 'off' ? [] : ROUTINES) {
       const it = itemById(id)!;
       if (!(routineOn(ls, id) || auto.includes(id)) || age < it.from || age > it.to || (it.needs.includes('parents') && !family.parentsAlive)) continue;
       const price = it.price * d.mean;
@@ -449,19 +454,69 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     }
   }
   loans = loans.filter((l) => l.status === 'active' || calYear - l.startYear < 1);
-  // Item 6 (v0.15.0): auto-decide sets the year-end target itself until the player allocates by hand (pure policy, no RNG)
-  const autoInv = !!m && !dies && ls.auto === 'on' && independent && !s.actions.some((a) => a.t === 'alloc');
-  if (m && (active || autoInv) && !dies) {
+  const dueMissed = payShare < 1 || !!house?.missed || loans.some((l) => l.missed > 0);
+  const reserve = Math.max(0, consumption + totalDue);
+  const unsecuredBalance = credit.unsecuredDebt + loans.reduce((sum, l) => sum + (l.status === 'active' ? l.balance : 0), 0);
+  const employed = inLabor && !unemployed;
+  let actualCons = cons;
+  if (profile && independent && !dies && ls.autoLifestyle !== 'off') {
+    const snapshot: LifeState = { ...s, family, stats, flags, career, econ: { ...s.econ, cash, employed, retired } };
+    const manual = s.actions.flatMap((a) => a.t === 'buy' && a.age === age ? [a.id] : []);
+    const habits = planAutoLifestyle({
+      profile, age, health: stats.health, healthDropping: stats.health < s.stats.health - 2,
+      bond: Number(flags.bond ?? 50), smart: stats.smart, hasFamily: !!family.spouse || family.parentsAlive || family.children.length > 0,
+      employed, freeCash: !dueMissed && unsecuredBalance <= 0 ? (cash - reserve) * (1 + pi) : 0,
+      price: (id) => itemState(data, snapshot, id).price,
+      eligible: (id) => itemState(data, snapshot, id).ok,
+      setting: (id) => ls['rt:' + id] as AutoRoutineSetting,
+      lastBought: (id) => {
+        const autoAge = Number(flags['auto:buy:' + id] ?? -1);
+        const manualAge = s.actions.reduce((last, a) => a.t === 'buy' && a.id === id ? Math.max(last, a.age) : last, -1);
+        const last = Math.max(autoAge, manualAge);
+        return last >= 0 ? last : undefined;
+      },
+      alreadyBought: manual, existingHabits: autoHabits(snapshot),
+    });
+    for (const id of habits) {
+      const it = itemById(id)!; const price = itemState(data, snapshot, id).price;
+      cash -= price / (1 + pi); actualCons += price;
+      for (const [k, v] of Object.entries(it.fx) as [keyof typeof stats, number][]) stats[k] += v;
+      if (it.bond) flags.bond = bondAdd({ ...s, flags }, it.bond);
+      flags['auto:buy:' + id] = age;
+      emit('rt_' + id, { amount: Math.round(price) });
+    }
+  }
+  // Existing lives retain the legacy investment policy unless the new mode is explicitly enabled.
+  const classicInv = !upgradedAuto && ls.auto === 'on' && independent && !s.actions.some((a) => a.t === 'alloc');
+  const newInv = upgradedAuto && !!profile && independent && ls.autoInvest !== 'off' && !flags.autoInvestManual;
+  if (m && (active || classicInv || newInv) && !dies) {
     const canBuy = (a: InvestAsset) => available(m, a, s.cur, calYear, age, { levBase: portfolio.levBase, cooldownUntil: portfolio.cooldownUntil, frozenUntil: credit.frozenUntil }).ok;
-    if (autoInv) portfolio = { ...portfolio, rebalance: true, target: autoInvestTarget({ cash, invested: investedValue(portfolio), consumption: cons, age, debt: credit.unsecuredDebt, canBuy }) };
-    const rb = rebalanceStep(portfolio, cash, canBuy);
-    portfolio = rb.p; cash = rb.cash;
-    for (const e of rb.events) emit(e.id, e.vars);
+    let skipTrade = false;
+    if (classicInv) portfolio = { ...portfolio, rebalance: true, target: autoInvestTarget({ cash, invested: investedValue(portfolio), consumption: cons, age, debt: credit.unsecuredDebt, canBuy }) };
+    if (newInv && profile) {
+      const plan = planAutoInvestment({
+        profile, age, smart: stats.smart, cash, invested: investedValue(portfolio), reserve, income: Math.max(0, inc - s.econ.annuity), employed, retired,
+        unsecuredDebt: unsecuredBalance, dueMissed, canBuy, familyPressure: kids0 > 0 || !!family.spouse && cash < reserve * 2,
+      });
+      if (plan.pause) {
+        skipTrade = true;
+        // Clear an auto-generated target so disabling this module cannot leave an autonomous allocation active.
+        portfolio = { ...portfolio, target: {}, rebalance: false };
+      } else portfolio = { ...portfolio, rebalance: true, target: plan.target };
+      flags.autoPortfolio = true;
+    } else if (upgradedAuto && flags.autoPortfolio && !flags.autoInvestManual) {
+      portfolio = { ...portfolio, target: {}, rebalance: false };
+    }
+    if (!skipTrade) {
+      const rb = rebalanceStep(portfolio, cash, canBuy);
+      portfolio = rb.p; cash = rb.cash;
+      for (const e of rb.events) emit(e.id, e.vars);
+    }
   }
   const invested = investedValue(portfolio);
   const houseEquity = house ? house.value - house.balance : 0;
   const debt = loans.reduce((a, l) => a + (l.status === 'active' ? l.balance : 0), 0) + credit.unsecuredDebt;
-  const row: YearRow = { age, calYear, income: inc, consumption: cons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt, pension: pension * frac,
+  const row: YearRow = { age, calYear, income: inc, consumption: actualCons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt, pension: pension * frac,
     debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying };
   const next: LifeState = {
     ...s, phase: dies ? 'dead' : 'life', age: dies ? age : age + 1, stats: { health: clampStat(stats.health), happy: clampStat(stats.happy), smart: clampStat(stats.smart), social: clampStat(stats.social) },
@@ -469,6 +524,33 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     career, family, portfolio, house, loans, credit, years: [...s.years, row], events: evs, flags,
   };
   if (dies) next.death = { age, frac, year: calYear, cause: causeLabel(age) };
+  delete next.autoJob;
+  if (upgradedAuto && profile && !dies) {
+    if (ls.autoCareer !== 'off' && !['prison'].includes(career.occ ?? '') && svcF === 0) {
+      const changed = flags.autoJobHiredAge === age || eventIds.some((id) => ['job_change', 'oc_switch', 'oc_rare', 'oc_biz_start', 'oc_biz_fail', 'oc_back', 'in_kr_early_exit'].includes(id));
+      const wage = Math.max(0, inc - s.econ.annuity);
+      const marketWage = Math.max(1, career.lastWage || d.mean * 0.65);
+      const history = s.years.slice(-2);
+      const wageStagnant = history.length === 2 && history.every((y) => !y.unemployed && y.inLabor)
+        && wage <= history[1]!.income * 1.01 && history[1]!.income <= history[0]!.income * 1.01;
+      const contents = inLabor && !retired && !changed ? generateJobOffers(next, calYear, gdp0, unempR.v, employed ? wage : marketWage, occOn) : [];
+      const result = planAutoCareer({
+        seed: s.seed, age, firstWorkingAge: career.workStart ?? age,
+        lastSearchAge: typeof flags.autoLastSearch === 'number' ? flags.autoLastSearch : undefined,
+        employed, retired, inLabor, happy: stats.happy, smart: stats.smart, social: stats.social, wageStagnant,
+        changedThisYear: changed, previousWage: employed ? wage : 0, offers: contents,
+      });
+      if (result.searched) {
+        flags.autoLastSearch = age;
+        emit('autoJobSearch', { offers: result.offer ? 1 : 0 });
+      }
+      const offer = contents.find((o) => o === result.offer);
+      if (offer && next.age < retireAge && s.autoJob === undefined) {
+        next.autoJob = { age: next.age, occ: offer.occ, multiplier: offer.multiplier, wage: offer.wage,
+          currentWage: employed ? wage : 0, quality: offer.quality, currentQuality: offer.currentQuality };
+      }
+    }
+  }
   return next;
 }
 
@@ -501,7 +583,32 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
   const actions = [...s.actions, a];
   if (a.t === 'alloc') {
     const p: Portfolio = { ...s.portfolio, target: { ...a.target }, levBase: a.levBase ?? s.portfolio.levBase, levK: a.levK ?? s.portfolio.levK };
+    if (s.flags.autoPortfolio || s.actions.some((x) => x.t === 'life' && x.key === 'autoPlan')) {
+      const flags: LifeState['flags'] = { ...s.flags, autoInvestManual: true };
+      delete flags.autoPortfolio;
+      return { ...s, portfolio: p, flags, actions };
+    }
     return { ...s, portfolio: p, actions };
+  }
+  if (a.t === 'autoJob') {
+    const offer = s.autoJob;
+    const ls = lifestyleAt(s.actions, s.age);
+    if (!offer || offer.age !== s.age || a.age !== s.age || s.death || typeof a.accept !== 'boolean' || ls.autoPlan !== 'on' || ls.autoCareer === 'off') return s;
+    const next = { ...s, actions };
+    delete next.autoJob;
+    const accepted = a.accept && !s.econ.retired && s.flags.autoJobHiredAge !== s.age;
+    const event = { age: s.age, id: accepted ? 'autoJobAccepted' : 'autoJobDeclined' };
+    if (!accepted) return { ...next, events: [...next.events, event] };
+    const occ = occById(offer.occ);
+    const improve = offer.currentWage > 0 ? Math.round((offer.wage / offer.currentWage - 1) * 100) : 0;
+    return {
+      ...next,
+      stats: { ...s.stats, happy: clampStat(s.stats.happy + (offer.quality > offer.currentQuality ? 3 : 1)) },
+      career: { ...s.career, mult: s.career.mult * offer.multiplier,
+        ...(occ && occ.id !== s.career.occ ? { occ: occ.id, occPrev: s.career.occ, occLegit: occ.id, rung: 0, bizAge: undefined, track: occ.group === 'public' ? 'stable' : 'private' } : {}) },
+      flags: { ...s.flags, autoJobHiredAge: s.age, autoJobQuality: offer.quality },
+      events: [...next.events, { ...event, vars: { pct: improve } }],
+    };
   }
   if (a.t === 'buy') {
     const b = buy(_data, s, a.id); if (!b) return s;
@@ -509,8 +616,26 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
     return { ...s, stats: b.stats, econ: { ...s.econ, cash: b.cash }, flags, actions };
   }
   if (a.t === 'sell') { const b = sell(_data, s, a.id); return b ? { ...s, stats: b.stats, econ: { ...s.econ, cash: b.cash }, actions } : s; }
-  if (a.t === 'life') { const def = LIFESTYLE.find((l) => l.key === a.key); const okKey = def ? def.opts.includes(a.value) : (a.key.startsWith('rt:') || a.key === 'auto') && ['on', 'off'].includes(a.value);
-    return okKey ? { ...s, actions } : s; }
+  if (a.t === 'life') {
+    const def = LIFESTYLE.find((l) => l.key === a.key);
+    const routine = a.key.startsWith('rt:');
+    const planKey = ['autoPlan', 'autoCareer', 'autoInvest', 'autoLifestyle', 'autoInvestManual'].includes(a.key);
+    if (planKey && (s.death || a.age !== s.age)) return s;
+    const okKey = def ? def.opts.includes(a.value) : (routine || a.key === 'auto' || planKey) && ['on', 'off'].includes(a.value);
+    if (!okKey) return s;
+    const next = { ...s, actions };
+    if (a.key === 'autoPlan' && a.value === 'on' && s.flags.autoInvestManual === undefined && s.actions.some((x) => x.t === 'alloc')) {
+      next.flags = { ...s.flags, autoInvestManual: true };
+    }
+    if (a.key === 'autoInvestManual') next.flags = { ...s.flags, autoInvestManual: a.value === 'on' };
+    if (a.value === 'off' && ['autoPlan', 'autoCareer'].includes(a.key)) delete next.autoJob;
+    if (a.value === 'off' && ['autoPlan', 'autoInvest'].includes(a.key) && s.flags.autoPortfolio && !s.flags.autoInvestManual) {
+      next.portfolio = { ...s.portfolio, target: {}, rebalance: false };
+      next.flags = { ...next.flags };
+      delete next.flags.autoPortfolio;
+    }
+    return next;
+  }
   const q = decisionQuote(_data, s);
   const year = s.born.year + s.age;
   if (a.t === 'buyHouse') {
@@ -627,4 +752,31 @@ export function deathAgeOnly(data: DataBundle, cfg: LifeConfig): { iso: Iso3; se
       return { iso: s.born.iso, sex: s.born.sex, ageAtDeath: age + frac, age };
     }
   }
+}
+
+interface CareerCandidate extends AutoJobOffer { occ?: string; multiplier: number }
+function generateJobOffers(s: LifeState, completedYear: number, gdp: number, unemployment: number, referenceWage: number, occOn: boolean): CareerCandidate[] {
+  const results: CareerCandidate[] = [];
+  const age = s.age - 1;
+  const r = rngFromString(`${s.seed}:auto-job-offers:${age}`);
+  const curr = occById(s.career.occ);
+  const currentQuality = Number(s.flags.autoJobQuality ?? (curr ? Math.max(25, Math.min(85, 70 - curr.risk.unemp * 12)) : 60));
+  const possible = Math.max(0, Math.min(1, unemployment));
+  for (let i = 0; i < 3; i++) {
+    if (r.next() < possible) continue;
+    const role = i !== 0 && occOn ? entryDraw({
+      iso: s.cur, year: completedYear, gdp, plan: s.career.plan, quintile: s.born.quintile,
+      urban: s.born.urban, sex: s.born.sex, age, smart: s.stats.smart, social: s.stats.social,
+    }, r.next(), r.next()) : curr?.id;
+    const occ = occById(role);
+    if (role && occ && (!ENTRY_GROUPS.includes(occ.group) || occ.group === 'special' && occ.drv.rare)) continue;
+    const previousF = curr ? occWageF(curr.id, s.career.rung ?? 0, gdp, s.career.plan, s.born.iso) : 1;
+    const nextF = occ ? occWageF(occ.id, occ.id === curr?.id ? s.career.rung ?? 0 : 0, gdp, s.career.plan, s.born.iso) : 1;
+    const bonus = 0.88 + 0.26 * r.next();
+    const wage = referenceWage * nextF / previousF * bonus;
+    const quality = Math.max(0, Math.min(100, 48 + 39 * r.next() - (occ?.risk.unemp ?? 1) * 9 + (occ?.group === 'public' ? 12 : 0)));
+    const fit = Math.min(1, (occ?.group === curr?.group ? 0.55 : 0.30) + s.stats.smart * 0.004 + (r.next() - 0.5) * 0.25);
+    results.push({ id: (role ?? 'same-role') + ':' + i, occ: role, wage, quality, currentQuality, fit, multiplier: bonus });
+  }
+  return results;
 }

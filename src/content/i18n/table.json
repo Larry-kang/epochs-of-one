@@ -9,6 +9,146 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"autoLifeTitle": [
+ "自動人生設定",
+ "Annual life plan",
+ "自動人生の設定",
+ "자동 인생 설정",
+ "Cài đặt kế hoạch cuộc đời"
+],
+"autoLifeEnable": [
+ "啟用年度計畫",
+ "Enable annual plan",
+ "年間プランを有効にする",
+ "연간 계획 켜기",
+ "Bật kế hoạch hằng năm"
+],
+"autoLifeNote": [
+ "只套用這段人生。工作邀約由你確認，不會自動買房。",
+ "Applies only to this life. You decide on job offers. It does not buy homes automatically.",
+ "この人生のみに適用されます。仕事のオファーは自分で決めます。住宅は自動購入しません。",
+ "이 인생에만 적용됩니다. 채용 제안은 직접 결정하며 집은 자동으로 사지 않습니다.",
+ "Chỉ áp dụng cho cuộc đời này. Bạn quyết định nhận việc; kế hoạch không tự mua nhà."
+],
+"autoLifeModules": [
+ "策略項目",
+ "Policy settings",
+ "プランの項目",
+ "전략 설정",
+ "Các mục chiến lược"
+],
+"autoLifeInvest": [
+ "投資",
+ "Investment",
+ "投資",
+ "투자",
+ "Đầu tư"
+],
+"autoLifeCareer": [
+ "職涯",
+ "Career",
+ "キャリア",
+ "경력",
+ "Sự nghiệp"
+],
+"autoLifeRoutine": [
+ "生活與進修",
+ "Daily life and learning",
+ "生活と学習",
+ "생활과 학습",
+ "Sinh hoạt và học tập"
+],
+"autoLifeHandback": [
+ "交還投資決策",
+ "Give investment control back",
+ "投資の判断をプランに戻す",
+ "투자 결정을 계획에 맡기기",
+ "Giao lại quyền quyết định đầu tư"
+],
+"autoLifeClose": [
+ "完成",
+ "Done",
+ "完了",
+ "완료",
+ "Xong"
+],
+"autoLifeJob": [
+ "新工作邀約",
+ "New job offer",
+ "新しい仕事のオファー",
+ "새 채용 제안",
+ "Lời mời làm việc mới"
+],
+"autoLifeSameJob": [
+ "相同職類的新機會",
+ "A new opportunity in the same field",
+ "同じ職種の新しい機会",
+ "같은 분야의 새 기회",
+ "Cơ hội mới trong cùng lĩnh vực"
+],
+"autoLifePay": [
+ "目前年薪 {now} → 預估年薪 {offer}",
+ "Current annual pay {now} → estimated {offer}",
+ "現在の年収 {now} → 推定年収 {offer}",
+ "현재 연봉 {now} → 예상 연봉 {offer}",
+ "Lương năm hiện tại {now} → ước tính {offer}"
+],
+"autoLifeQuality": [
+ "工作條件評分（推估）：{now} → {offer} / 100",
+ "Estimated working conditions: {now} → {offer} / 100",
+ "労働条件の推定評価：{now} → {offer} / 100",
+ "근무 조건 추정 점수: {now} → {offer} / 100",
+ "Điểm điều kiện làm việc ước tính: {now} → {offer} / 100"
+],
+"autoLifeDecline": [
+ "不接受",
+ "Decline",
+ "辞退する",
+ "거절",
+ "Từ chối"
+],
+"autoLifeAccept": [
+ "接受工作",
+ "Accept offer",
+ "承諾する",
+ "수락",
+ "Nhận việc"
+],
+"xp_familyDinner": [
+ "跟家人吃晚餐",
+ "Family dinner",
+ null,
+ null,
+ null
+],
+"xp_familyAtHome": [
+ "在家一起吃飯",
+ "Eat together at home",
+ null,
+ null,
+ null
+],
+"it_familyDinner": [
+ "和家人吃晚餐",
+ "Family dinner",
+ "家族と夕食",
+ "가족과 저녁 식사",
+ "Ăn tối cùng gia đình"
+],
+"it_familyAtHome": [
+ "在家一起吃飯",
+ "Eat together at home",
+ "家で一緒に食べる",
+ "집에서 함께 식사",
+ "Cùng ăn cơm tại nhà"
+],
+"it_coachCourse": [
+ "上教練課",
+ "Coaching sessions",
+ "トレーナーのレッスン",
+ "코칭 수업",
+ "Học với huấn luyện viên"
+],
 "tagline": [
 "用公開的人口與經濟資料，翻開一本隨機的人生帳本。",
 "Open a random ledger of a life, written from public population and economic data.",
@@ -5534,6 +5674,48 @@ null
 ]
 },
 "events": {
+"autoJobSearch": [
+ "角色今年主動找工作；符合條件的提案：{offers}。",
+ "The character looked for work; suitable offers: {offers}.",
+ "今年は仕事を探した。条件に合う求人：{offers} 件。",
+ "올해 구직을 했다. 조건에 맞는 제안: {offers}건.",
+ null
+],
+"autoJobAccepted": [
+ "角色接受了新的工作機會（估計薪資變化 {pct}%）。",
+ "The character accepted a new job (estimated pay change: {pct}%).",
+ "新しい仕事を引き受けた（推定給与変化：{pct}%）。",
+ "새 일자리를 수락했다 (예상 급여 변화: {pct}%).",
+ null
+],
+"autoJobDeclined": [
+ "角色沒接下這個工作機會。",
+ "The character turned down the job offer.",
+ "この求人は見送った。",
+ "이 일자리 제안을 거절했다.",
+ null
+],
+"rt_familyDinner": [
+ "安排和家人吃晚餐，花了 {amount}。",
+ "Planned a family dinner routine and spent {amount}.",
+ "家族と夕食をとり、{amount} を使った。",
+ "가족과 저녁을 먹고 {amount}을 썼다.",
+ null
+],
+"rt_familyAtHome": [
+ "安排在家和家人一起吃飯。",
+ "Made time to eat together at home.",
+ "家族と家で食事をする時間を作った。",
+ "가족과 집에서 함께 식사할 시간을 냈다.",
+ null
+],
+"rt_coachCourse": [
+ "上了教練課，花了 {amount}。",
+ "Attended coaching sessions and spent {amount}.",
+ "トレーナーのレッスンを受け、{amount} を使った。",
+ "코칭 수업을 받고 {amount}을 썼다.",
+ null
+],
 "study_prize": [
 "期末成績單上多了一張獎狀。你偷偷把它貼在書桌前。",
 "Your report card came with a certificate. You quietly taped it above your desk.",
