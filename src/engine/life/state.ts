@@ -19,6 +19,7 @@ export type Action = { t: 'speed'; speed: number } | { t: 'pause'; paused: boole
   | { t: 'buyHouse'; age: number; term?: number } | { t: 'sellHouse'; age: number }
   | { t: 'loan'; age: number; amount: number; term: number; purpose: 'invest' | 'cash' | 'bridge' }
   | { t: 'annuity'; age: number; amount: number }
+  | { t: 'autoJob'; age: number; accept: boolean }
   | { t: 'choice'; age: number; id: string; opt: string }
   | { t: 'focus'; age: number; id?: string; w?: Record<string, number> }
   | { t: 'buy'; age: number; id: string } | { t: 'sell'; age: number; id: string } | { t: 'life'; age: number; key: string; value: string };
@@ -34,6 +35,8 @@ export interface Career {
   workStart?: number; trackSet?: boolean; /** C0 occupation system */ occ?: string; rung?: number; occPrev?: string; occLegit?: string; bizAge?: number; prisonUntil?: number; penalty?: number; careUntil?: number; careCostUntil?: number; promotions: number;
 }
 
+export interface AutoJob { age: number; occ?: string; wage: number; currentWage: number; quality: number; currentQuality: number; multiplier: number }
+
 export interface LifeState {
   v: 3; id: string; seed: string; engineVersion: string; dataVersion: string;
   mode: 'normal' | 'advanced'; sandbox: { on: boolean; reasons: string[] }; replayOf?: string;
@@ -47,6 +50,7 @@ export interface LifeState {
   portfolio: Portfolio; credit: CreditState; loans: PersonalLoan[];
   flags: Record<string, number | boolean | string>;
   actions: Action[]; years: YearRow[]; events: LifeEvent[];
+  autoJob?: AutoJob;
   death?: { age: number; frac: number; year: number; cause: string };
 }
 

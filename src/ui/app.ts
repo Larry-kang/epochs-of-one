@@ -488,6 +488,7 @@ function startLife(s: LifeState, cfg: LifeConfig, paceMin: 30 | 60 | 90, speed: 
   peers = []; void loadPeers(s);
   lifeView();
   persist();
+  showAutoJob();
   loop();
 }
 
@@ -506,7 +507,7 @@ function lifeView(): void {
     </div>
     <button class="pill" id="skip-dec">${esc(t('skipDecision'))} »</button>
     ${musicBtn()}<span class="menu-wrap"><button class="pill" id="more" aria-haspopup="true" aria-expanded="false" aria-label="${esc(t('moreMenu'))}">⋯</button>
-      <span class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</span></span>
+      <span class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="auto-plan-m">${esc(t('autoLifeTitle'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</span></span>
   </div>
 </header>
 <div class="scene-banner" id="scene"></div>
@@ -545,8 +546,15 @@ function lifeView(): void {
   on('#skip-dec', skipDec); on('#skip-dec-m', skipDec);
   const toggleAuto = () => { pref.set(K_AUTO, autoOn() ? '0' : '1'); const pressed = String(autoOn()); (root.querySelector('#auto') as HTMLElement).setAttribute('aria-pressed', pressed); (root.querySelector('#auto-m') as HTMLElement).setAttribute('aria-pressed', pressed); closeMenu(); };
   on('#auto', toggleAuto); on('#auto-m', toggleAuto);
+  on('#auto-plan-m', () => { closeMenu(); autoPlanSheet(); });
   on('#more', () => { const m = root.querySelector('#menu') as HTMLElement; m.hidden = !m.hidden; (root.querySelector('#more') as HTMLElement).setAttribute('aria-expanded', String(!m.hidden)); });
-  on('#skip', () => { closeMenu(); hideChoice(); while (!r.s.death) r.s = advanceYear(bundle(), r.s, contentEvents); persist(); death(true); });
+  on('#skip', () => {
+    closeMenu(); hideChoice();
+    while (!r.s.death && !r.s.autoJob) r.s = advanceYear(bundle(), r.s, contentEvents);
+    persist();
+    if (r.s.death) death(true);
+    else { renderLife(true); showAutoJob(); }
+  });
   on('#journal-m', () => { closeMenu(); journalSheet(); });
   on('#tree-m', () => { closeMenu(); treeSheet(); });
   on('#leave', () => { closeMenu(); persist(); cancelAnimationFrame(r.raf); run = null; intro(); });
@@ -565,6 +573,79 @@ function lifeView(): void {
   renderLife(true);
 }
 const closeMenu = () => { const m = root.querySelector('#menu') as HTMLElement | null; if (m) m.hidden = true; };
+
+/** Annual policy is independent from the older auto-choice button. */
+function autoPlanSheet(): void {
+  const r = run;
+  if (!r || document.querySelector('dialog[open]')) return;
+  const wasPaused = r.paused;
+  r.paused = true; syncPause();
+  const d = document.createElement('dialog');
+  d.id = 'auto-plan-sheet'; d.className = 'sheet';
+  d.setAttribute('aria-labelledby', 'auto-plan-title');
+  d.innerHTML = `<h2 id="auto-plan-title">${esc(t('autoLifeTitle'))}</h2>
+    <p class="muted">${esc(t('autoLifeNote'))}</p>
+    <div><label><input id="ap-autoPlan" type="checkbox"> ${esc(t('autoLifeEnable'))}</label></div>
+    <fieldset aria-label="${esc(t('autoLifeModules'))}">
+      ${(['autoInvest', 'autoCareer', 'autoLifestyle'] as const).map((key) => `<div><label><input id="ap-${key}" type="checkbox"> ${esc(t(key === 'autoInvest' ? 'autoLifeInvest' : key === 'autoCareer' ? 'autoLifeCareer' : 'autoLifeRoutine'))}</label></div>`).join('')}
+      <p id="auto-invest-handback" hidden><button id="auto-invest-return" class="ghost">${esc(t('autoLifeHandback'))}</button></p>
+    </fieldset><div class="cta-row"><button id="auto-plan-close" class="primary">${esc(t('autoLifeClose'))}</button></div>`;
+  const toggles = ['autoPlan', 'autoInvest', 'autoCareer', 'autoLifestyle'] as const;
+  const update = () => {
+    const settings = lifestyleAt(r.s.actions, r.s.age);
+    const enabled = settings.autoPlan === 'on';
+    for (const key of toggles) d.querySelector<HTMLInputElement>('#ap-' + key)!.checked = key === 'autoPlan' ? enabled : settings[key] !== 'off';
+    d.querySelector<HTMLFieldSetElement>('fieldset')!.disabled = !enabled;
+    d.querySelector<HTMLElement>('#auto-invest-handback')!.hidden = r.s.flags.autoInvestManual !== true;
+  };
+  for (const key of toggles) {
+    const input = d.querySelector<HTMLInputElement>('#ap-' + key)!;
+    input.addEventListener('change', () => { decide({ t: 'life', age: r.s.age, key, value: input.checked ? 'on' : 'off' }); update(); });
+  }
+  d.querySelector('#auto-invest-return')!.addEventListener('click', () => {
+    decide({ t: 'life', age: r.s.age, key: 'autoInvestManual', value: 'off' });
+    update(); d.querySelector<HTMLInputElement>('#ap-autoInvest')?.focus();
+  });
+  d.querySelector('#auto-plan-close')!.addEventListener('click', () => d.close());
+  d.addEventListener('close', () => {
+    d.remove();
+    if (run === r) { r.paused = wasPaused; r.last = performance.now(); syncPause(); root.querySelector<HTMLElement>('#more')?.focus(); }
+  });
+  update(); document.body.append(d); d.showModal();
+}
+
+/** A proposal stops play until explicitly answered, including skip-to-end and restored saves. */
+function showAutoJob(): boolean {
+  const r = run;
+  const offer = r?.s.autoJob;
+  if (!r || !offer) return false;
+  if (document.getElementById('auto-job-sheet')) return true;
+  const wasPaused = r.paused;
+  r.paused = true; r.skipping = false; syncPause();
+  const d = document.createElement('dialog');
+  d.id = 'auto-job-sheet'; d.className = 'sheet';
+  d.setAttribute('aria-labelledby', 'auto-job-title');
+  d.innerHTML = `<h2 id="auto-job-title">${esc(t('autoLifeJob'))}</h2>
+    <p>${esc(offer.occ ? occN(offer.occ) : t('autoLifeSameJob'))}</p>
+    <p>${esc(t('autoLifePay', { now: money(offer.currentWage), offer: money(offer.wage) }))}</p>
+    <p class="muted">${esc(t('autoLifeQuality', { now: Math.round(offer.currentQuality), offer: Math.round(offer.quality) }))}</p>
+    <div class="cta-row"><button id="auto-job-no" class="ghost" autofocus>${esc(t('autoLifeDecline'))}</button>
+    <button id="auto-job-yes" class="primary">${esc(t('autoLifeAccept'))}</button></div>`;
+  d.addEventListener('cancel', (e) => e.preventDefault());
+  const pick = (accept: boolean) => {
+    if (run === r) decide({ t: 'autoJob', age: offer.age, accept });
+    d.close();
+  };
+  d.querySelector('#auto-job-yes')!.addEventListener('click', () => pick(true));
+  d.querySelector('#auto-job-no')!.addEventListener('click', () => pick(false));
+  d.addEventListener('close', () => {
+    d.remove();
+    if (run === r) { r.paused = wasPaused; r.last = performance.now(); syncPause(); root.querySelector<HTMLElement>('#pause')?.focus(); }
+  });
+  document.body.append(d); d.showModal();
+  return true;
+}
+
 function syncPause(): void { const b = root.querySelector('#pause') as HTMLElement | null; if (b && run) b.textContent = t(run.paused ? 'resume' : 'pause'); }
 function togglePause(): void { const r = run!; r.paused = !r.paused; userPaused = r.paused; r.skipping = false; r.last = performance.now(); syncPause(); persist(); }
 function setSpeed(x: Speed): void {
@@ -629,11 +710,13 @@ function loop(): void {
         r.s = advanceYear(bundle(), r.s, contentEvents);
         r.acc -= 1; steps++;
         if (!r.skipping) milestoneToasts(r.s);
+        if (r.s.autoJob) break;
         if (r.skipping) { const sad = r.s.years.at(-1)!.eventIds.find((id) => TRAGIC_EVENTS.has(id)); if (sad) { r.skipping = false; r.paused = true; userPaused = true; syncPause(); toast(t('toastTragic', { what: eventText(sad, {}).replace(/\{\w+\}/g, '').slice(0, 40) })); break; } }
         if (nudgeDue()) { r.acc = Math.min(r.acc, 1); break; }
       }
       if (steps) { renderLife(false); persist(); }
       if (r.s.death) { death(true); return; }
+      if (showAutoJob()) { loop(); return; }
       if (steps && nudgeDue()) { showNudge(); autoDismiss('#nudge-later', '#nudge-title'); }
       if (steps && r.s.econ.cash < 0 && bridgePrompted !== r.s.age) {
         bridgePrompted = r.s.age;

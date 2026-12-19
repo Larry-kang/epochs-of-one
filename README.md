@@ -2,7 +2,7 @@
 
 以 UN WPP 2024 與 World Bank WDI 公開資料驅動的人生模擬。線上遊玩：https://play.larrykang.com/
 
-> 想了解一段人生怎麼運作、數字從哪來，請看[遊戲設計與參數導覽](docs/design-overview.md)。
+> 想了解一段人生怎麼運作、數字從哪來，請看[遊戲設計與參數導覽](docs/design-overview.md)。自動人生見[玩法說明](docs/design-auto-life.md)；尚未上線的收租玩法見[平衡研究](docs/rental-balance-research.md)。
 
 ## 本機遊玩
 ```bash
