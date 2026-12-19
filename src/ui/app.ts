@@ -253,12 +253,12 @@ function renderOdds(): void {
     return;
   }
   const o = birthShares(index, from, to, 9, weightFor(pop));
-  const lead = o.rows[0]?.share ?? 1;
+  const bar = (share: number) => `<span class="bar"><i style="width:${(share * 100).toFixed(1)}%"></i></span>`;
   const title = home.era === 'now' ? t('oddsTitleNow') : from === to ? t('oddsTitleYear', { year: from }) : t('oddsTitleRange', { from, to });
   box.innerHTML = `<h2 class="serif">${esc(title)}</h2>
   <p class="mono cap">${esc(t(pop ? 'oddsCaptionPop' : from > NOW_YEAR ? 'oddsCaptionFuture' : 'oddsCaption', { total: fmtThousands(o.total) }))}</p>
-  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span><span class="bar"><i style="width:${((r.share / lead) * 100).toFixed(1)}%"></i></span><span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
-  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span><span class="bar"><i style="width:100%"></i></span><span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
+  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span>${bar(r.share)}<span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
+  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span>${bar(o.otherShare)}<span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
   <button class="ghost small" id="odds-all">${esc(t('oddsAll', { n: o.rows.length + o.otherN }))}</button>`;
   on('#odds-all', () => oddsTable(from, to, pop));
 }

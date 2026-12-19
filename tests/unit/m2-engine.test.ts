@@ -15,8 +15,8 @@ describe('M2: engine', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   it('CLI `pnpm sim` digest is identical across two processes', () => {
-    const run = () => execFileSync('node', ['.cache/node/src/cli/sim.js', '--seed', 'X', '--n', '300'], { encoding: 'utf8' }).trim().split('\n').pop()!;
-    execFileSync('npx', ['tsc', '-p', 'tsconfig.node.json']);
+    const run = () => execFileSync(process.execPath, ['.cache/node/src/cli/sim.js', '--seed', 'X', '--n', '300'], { encoding: 'utf8' }).trim().split('\n').pop()!;
+    execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.node.json']);
     const a = JSON.parse(run()), b = JSON.parse(run());
     expect(a.digest).toBe(b.digest);
   });
