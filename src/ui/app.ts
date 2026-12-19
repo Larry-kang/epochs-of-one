@@ -58,6 +58,7 @@ let bridgePrompted = -1;
 let nudged = new Set<string>();
 let root: HTMLElement;
 let index: CountryIndex;
+let choiceReturnFocus: HTMLElement | null = null;
 let choiceResume = false;
 let choiceSpeed: Speed | null = null;
 let autoTimer = 0;
@@ -154,6 +155,7 @@ async function openShared(hash: string): Promise<void> {
 }
 
 function view(html: string, focusSel = 'h1'): void {
+  choiceReturnFocus = null;
   if (run) { cancelAnimationFrame(run.raf); }
   clearTimeout(autoTimer);
   root.innerHTML = html;
@@ -208,7 +210,7 @@ ${storageAvailable() ? '' : `<p class="warn">${esc(t('storageOff'))}</p>`}
   ${lives.length ? `<p><button class="ghost" id="hall-open">${esc(t('hallOpen'))}</button></p>` : ''}
   ${lives.length ? `<ol class="past">${lives.slice(0, 10).map((l, i) => `<li><button class="link past-open" data-i="${i}" ${l.cfg ? '' : 'disabled'}>${esc(pastName(l))}${l.seed.startsWith('daily-') ? ` <span class="badge">${esc(t('dailyTag'))}</span>` : ''} · ${l.year}–${l.at} · ${esc(t('years', { n: l.age }))}</button> <span class="mono small">${esc(money(l.netWorth, l.iso))}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('noPast'))}</p>`}
 </section>
-${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<footer class="foot"><button id="about" class="ghost">${esc(t('about'))}</button><button id="help-btn" class="ghost">${esc(t('helpBtn'))}</button>${musicBtn()}${sfxBtn()}${themeBtn()}${langPicker()}<span class="muted small" id="app-ver">v${esc(APP_VERSION)}</span></footer>
+${!contentTranslated() ? `<p class="muted small content-note">${esc(t('contentNote'))}</p>` : ''}<footer class="foot"><button id="about" class="ghost">${esc(t('about'))}</button><button id="help-btn" class="ghost">${esc(t('helpBtn'))}</button>${musicBtn()}${sfxBtn()}${themeBtn()}${langPicker()}<a class="muted small release-notes-link" href="https://github.com/Larry-kang/epochs-of-one/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer"><span id="app-ver">v${esc(APP_VERSION)}</span> · <span>${getLang().startsWith('zh') ? '更新紀錄' : 'Release notes'}</span></a></footer>
 </div>`);
   renderOdds();
   const ctr = root.querySelector('#ctr-born') as HTMLElement;
@@ -251,12 +253,12 @@ function renderOdds(): void {
     return;
   }
   const o = birthShares(index, from, to, 9, weightFor(pop));
-  const lead = o.rows[0]?.share ?? 1;
+  const bar = (share: number) => `<span class="bar"><i style="width:${(share * 100).toFixed(1)}%"></i></span>`;
   const title = home.era === 'now' ? t('oddsTitleNow') : from === to ? t('oddsTitleYear', { year: from }) : t('oddsTitleRange', { from, to });
   box.innerHTML = `<h2 class="serif">${esc(title)}</h2>
   <p class="mono cap">${esc(t(pop ? 'oddsCaptionPop' : from > NOW_YEAR ? 'oddsCaptionFuture' : 'oddsCaption', { total: fmtThousands(o.total) }))}</p>
-  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span><span class="bar"><i style="width:${((r.share / lead) * 100).toFixed(1)}%"></i></span><span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
-  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span><span class="bar"><i style="width:100%"></i></span><span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
+  <ol class="bars">${o.rows.map((r) => `<li><span class="nm">${esc(nameOf(r.iso))}</span>${bar(r.share)}<span class="mono pc">${sharePct(r.share)}</span></li>`).join('')}
+  <li class="other"><span class="nm">${esc(t('oddsOther', { n: o.otherN }))}</span>${bar(o.otherShare)}<span class="mono pc">${sharePct(o.otherShare)}</span></li></ol>
   <button class="ghost small" id="odds-all">${esc(t('oddsAll', { n: o.rows.length + o.otherN }))}</button>`;
   on('#odds-all', () => oddsTable(from, to, pop));
 }
@@ -532,7 +534,7 @@ function lifeView(): void {
     <section class="card"><h2 class="serif">${esc(t('mapTitle'))} <small class="mono">${esc(t('mapNote'))}</small></h2><div id="lifemap" class="lifemap" role="img" aria-label="${esc(t('mapTitle'))}"></div></section>
   </aside>
 </div>
-<section id="choice" class="choice modal" hidden aria-live="assertive" role="dialog" aria-modal="true"${contentLangAttr()}></section>
+<section id="choice" class="choice modal" hidden role="dialog"${contentLangAttr()}></section>
 <div id="restore-bar" class="restore" hidden><button class="cta small" id="restore">${esc(t('restore'))}</button></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="toasts" class="toasts" aria-live="polite"${contentLangAttr()}></div>`, '#pause');
@@ -554,7 +556,12 @@ function lifeView(): void {
   on('#loan', () => loanPanel(false));
   on('#annuity', () => annuityPanel());
   on('#log-more', () => { logAll = !logAll; renderLog(); });
-  on('#restore', () => { (root.querySelector('#choice') as HTMLElement).classList.remove('min'); (root.querySelector('#restore-bar') as HTMLElement).hidden = true; });
+  on('#restore', () => {
+    const box = root.querySelector<HTMLElement>('#choice');
+    const bar = root.querySelector<HTMLElement>('#restore-bar');
+    if (!box || box.hidden || !bar) return;
+    bar.hidden = true; box.classList.remove('min'); activateChoice(box);
+  });
   renderLife(true);
 }
 const closeMenu = () => { const m = root.querySelector('#menu') as HTMLElement | null; if (m) m.hidden = true; };
@@ -586,18 +593,20 @@ function toast(msg: string): void {
 }
 function onKey(e: KeyboardEvent): void {
   if (!run || run.s.death || (e.target as HTMLElement)?.closest?.('input, select, textarea, dialog')) return;
-  const box = root.querySelector('#choice') as HTMLElement | null;
+  const box = root.querySelector<HTMLElement>('#choice');
+  const expanded = !!box && !box.hidden && !box.classList.contains('min');
+  if (expanded && e.key === 'Tab' && box.contains(document.activeElement)) { keepChoiceFocus(e, box); return; }
   const onButton = !!(e.target as HTMLElement)?.closest?.('button, a');
   if (e.key === 'Escape') {   // batch 3 #8: Esc closes the menu, a panel, a prompt (= "later") or minimises a decision
     const m = root.querySelector('#menu') as HTMLElement | null; if (m && !m.hidden) { e.preventDefault(); closeMenu(); return; }
     const pc = root.querySelector('#panel:not([hidden]) #p-cancel') as HTMLElement | null; if (pc) { e.preventDefault(); pc.click(); return; }
-    if (box && !box.hidden) { e.preventDefault(); ((box.querySelector('#nudge-later') ?? box.querySelector('#dec-min')) as HTMLElement | null)?.click(); return; }
+    if (expanded) { e.preventDefault(); ((box.querySelector('#nudge-later') ?? box.querySelector('#dec-min')) as HTMLElement | null)?.click(); return; }
   }
-  if (e.key === 'Enter' && !onButton && box && !box.hidden) {   // Enter takes the default choice / "later"
+  if (e.key === 'Enter' && !onButton && expanded) {   // Enter takes the default choice / "later"
     const def = box.querySelector(`.opt[data-opt="${box.dataset.def ?? ''}"]`) ?? box.querySelector('#nudge-later');
     if (def) { e.preventDefault(); (def as HTMLElement).click(); return; }
   }
-  if (box && !box.hidden) { const n = Number(e.key); const opts = box.querySelectorAll<HTMLButtonElement>('.opt'); if (n >= 1 && n <= opts.length) { e.preventDefault(); opts[n - 1]!.click(); } return; }
+  if (box && !box.hidden) { const n = Number(e.key); const opts = box.querySelectorAll<HTMLButtonElement>('.opt'); if (expanded && n >= 1 && n <= opts.length) { e.preventDefault(); opts[n - 1]!.click(); } return; }
   if (!root.querySelector('#panel') || !(root.querySelector('#panel') as HTMLElement).hidden) return;
   const sp = speedForKey(e.key); if (sp) { e.preventDefault(); setSpeed(sp); return; }
   if (e.key === ' ') { e.preventDefault(); togglePause(); }
@@ -963,12 +972,31 @@ function renderMap(): void {
 }
 
 // ---------- decision modal (P4, P16)
+// The choice card is non-modal: pointer users can still use the existing time controls.
+function activateChoice(box: HTMLElement): void {
+  const title = box.querySelector<HTMLElement>('h2[id]');
+  if (!title) return;
+  box.setAttribute('aria-labelledby', title.id);
+  if (!box.classList.contains('min')) title.focus();
+}
+function keepChoiceFocus(e: KeyboardEvent, box: HTMLElement): void {
+  const stops = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter((node) => node.getClientRects().length);
+  const first = stops[0]; const last = stops.at(-1);
+  if (!first || !last) { e.preventDefault(); box.querySelector<HTMLElement>('h2')?.focus(); return; }
+  const focused = document.activeElement;
+  if (!stops.some((node) => node === focused) || focused === (e.shiftKey ? first : last)) {
+    e.preventDefault(); (e.shiftKey ? last : first).focus();
+  }
+}
 function showChoice(): void {
   const r = run!; const box = root.querySelector('#choice') as HTMLElement | null;
   if (!box) return;
   const offers = pendingOffers(bundle(), r.s);
   if (!offers.length) { hideChoice(); return; }
-  if (box.hidden) { choiceResume = !r.paused; choiceSpeed = r.speed; r.paused = true; syncPause(); }
+  if (box.hidden) {
+    choiceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    choiceResume = !r.paused; choiceSpeed = r.speed; r.paused = true; syncPause();
+  }
   const o: ChoiceOffer = offers[0]!;
   const k = (p: string) => (p + o.id) as 'ct_hs';
   const cal = r.s.born.year + r.s.age;
@@ -985,11 +1013,14 @@ function showChoice(): void {
     <div class="opts">${o.opts.map((op, i) => `<button class="opt${auto && op === pre ? ' pre' : ''}" data-opt="${op}"><span class="mono num">${i + 1}</span><span><b>${esc(tMaybe('o_' + o.id + '_' + op) || occN(op) || op)}</b><small>${esc(tMaybe('c_' + o.id + '_' + op) || minorChips(o.id, op))}</small></span></button>`).join('')}</div>
     ${auto ? `<div class="autobar" aria-hidden="true"><i id="auto-i"></i></div><div class="row"><button class="ghost small" id="auto-stop">${esc(t('autoStop'))}</button></div>` : `<div class="row"><button class="ghost small" id="auto-now">${esc(t('autoFromNow'))}</button></div>`}
     <div class="row dec-foot"><button class="link small muted" id="dec-min">${esc(t('minimise'))}</button></div>`; // v0.8.1: collapse is last and secondary (was first; easy to tap by mistake)
-  box.hidden = false;
-  (box.querySelector('h2') as HTMLElement).focus();
+  box.hidden = false; activateChoice(box);
   const pick = (opt: string) => { clearTimeout(autoTimer); decide({ t: 'choice', age: r.s.age, id: o.id, opt }); showChoice(); };
   box.querySelectorAll<HTMLButtonElement>('.opt').forEach((b) => b.addEventListener('click', () => pick(b.dataset.opt!)));
-  on('#dec-min', () => { box.classList.add('min'); (root.querySelector('#restore-bar') as HTMLElement).hidden = false; });
+  on('#dec-min', () => {
+    box.classList.add('min');
+    const bar = root.querySelector<HTMLElement>('#restore-bar');
+    if (bar) { bar.hidden = false; bar.querySelector('button')?.focus(); }
+  });
   clearTimeout(autoTimer);
   if (auto) {
     const sec = autoCountdownSec(t(k('ct_')).length + body.length + (fact?.text.length ?? 0), r.speed);
@@ -1005,8 +1036,17 @@ function hideChoice(): void {
   const r = run; const box = root.querySelector('#choice') as HTMLElement | null;
   clearTimeout(autoTimer);
   if (!r || !box || box.hidden) return;
+  const rb = root.querySelector<HTMLElement>('#restore-bar');
+  const active = document.activeElement;
+  const restore = box.contains(active) || !!rb?.contains(active) || active === document.body;
   box.hidden = true; box.innerHTML = ''; box.classList.remove('min');
-  const rb = root.querySelector('#restore-bar') as HTMLElement | null; if (rb) rb.hidden = true;
+  if (rb) rb.hidden = true;
+  if (restore) {
+    const target = choiceReturnFocus;
+    if (target && target !== document.body && target.isConnected && target.getClientRects().length && !target.closest('[inert]') && !target.matches(':disabled')) target.focus();
+    else root.querySelector<HTMLElement>('#pause')?.focus();
+  }
+  choiceReturnFocus = null;
   if (choiceSpeed !== null) { setSpeed(choiceSpeed); choiceSpeed = null; }
   if (choiceResume) { r.paused = false; r.last = performance.now(); }
   choiceResume = false;
@@ -1189,10 +1229,11 @@ function showNudge(): void {
   const r = run!; const key = nudgeDue(); const box = root.querySelector('#choice') as HTMLElement | null;
   if (!key || !box) return;
   nudged.add(key);
+  choiceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   choiceResume = !r.paused; r.paused = true; syncPause();
   box.innerHTML = `<p class="kicker">${esc(t('years', { n: r.s.age }))}</p><h2 tabindex="-1" id="nudge-title">${esc(t(('nudge_' + key) as 'nudge_invest'))}</h2>
     <div class="row"><button class="primary" id="nudge-open">${esc(t('nudgeOpen'))}</button><button id="nudge-later">${esc(t('nudgeLater'))}</button></div>`;
-  box.hidden = false; (box.querySelector('h2') as HTMLElement).focus();
+  box.hidden = false; activateChoice(box);
   on('#nudge-later', hideChoice);
   on('#nudge-open', () => { const resume = choiceResume; hideChoice(); r.paused = true; if (key === 'invest') investPanel(); else if (key === 'house') housePanel(); else annuityPanel(); void resume; });
 }

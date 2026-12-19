@@ -57,3 +57,17 @@ test('a failed finance request leaves the same seed available for retry', async 
   await expect(page.locator('#begin')).toBeVisible({ timeout: 30_000 });
   expect(retryCount).toBe(2);
 });
+
+test('birth odds bars use the displayed percentage, including the other group', async ({ page }) => {
+  await page.goto('./');
+  const rows = page.locator('#odds .bars li');
+  await expect(rows.first()).toBeVisible();
+  const bars = await rows.evaluateAll((items) => items.map((row) => ({
+    width: parseFloat((row.querySelector('.bar i') as HTMLElement).style.width),
+    percentage: parseFloat(row.querySelector('.pc')?.textContent?.replace('<', '') ?? ''),
+  })));
+  expect(bars.length).toBeGreaterThan(1);
+  for (const { width, percentage } of bars) {
+    expect(Math.abs(width - percentage)).toBeLessThanOrEqual(0.1);
+  }
+});

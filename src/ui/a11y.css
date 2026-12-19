@@ -65,6 +65,7 @@ html { scroll-padding-top: 84px; touch-action: manipulation; }
   :root .spendcard .fin-btns button, :root .fin-btns button { min-height: 44px; }
   :root :is(.advanced summary, .explain summary, .full-log summary, dialog.spend summary) { display: flex; align-items: center; min-height: 44px; }
   :root .pill { min-height: 44px; }
+  :root .foot .release-notes-link { display: inline-flex; align-items: center; column-gap: .25em; min-height: 44px; min-width: 44px; }
   :root .tb-right { gap: 6px; }
   :root label:has(input[type=checkbox]) { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; }
   :root input[type=checkbox] { width: 22px; height: 22px; }
