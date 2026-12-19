@@ -9,6 +9,9 @@ test('v081 version label: app version on home, engine only in About', async ({ p
   await page.goto('./');
   await expect(page.locator('.kicker-line')).toContainText(`v${pkg.version}`);
   await expect(page.locator('#app-ver')).toHaveText(`v${pkg.version}`);
+  const notes = page.locator('.foot a').filter({ has: page.locator('#app-ver') });
+  await expect(notes).toHaveAttribute('href', 'https://github.com/Larry-kang/epochs-of-one/blob/main/CHANGELOG.md');
+  await expect(notes).toHaveAttribute('target', '_blank');
   await expect(page.locator('body')).not.toContainText('engine ');
   await page.locator('#about').click();
   await expect(page.locator('#about-ver')).toContainText(`v${pkg.version} · engine `);
