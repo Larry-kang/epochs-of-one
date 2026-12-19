@@ -76,15 +76,63 @@ const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
 const home = { era: 'now' as EraChoice, year: 'random' as number | 'random', pace: DEFAULT_PACE_MIN as 30 | 60 | 90 };
 const pageOpened = performance.now();
 
+// Slow-load action guard (fast home): one pending home/hall action at a time, so a double click or a
+// second entry button cannot start a duplicate life/replay. navGen bumps whenever the user navigates
+// to home/hall/about, so an action that finishes late finds itself stale and does not navigate.
+let pendingAction: { gen: number } | null = null;
+let navGen = 0;
+const ACTION_BUTTONS = '#go, #daily-go, #cont, #reroll, .past-open, .hall-reopen';
+function setActionButtons(disabled: boolean): void {
+  root.querySelectorAll<HTMLButtonElement>(ACTION_BUTTONS).forEach((b) => {
+    if (disabled && !b.disabled) { b.disabled = true; b.dataset.actionBusy = '1'; }
+    else if (!disabled && b.dataset.actionBusy) { b.removeAttribute('data-action-busy'); b.disabled = false; }
+  });
+}
+function beginAction(): { gen: number } | null {
+  if (pendingAction && pendingAction.gen === navGen) return null; // a current action is already pending
+  const act = { gen: navGen };
+  pendingAction = act;
+  const errs = root.querySelector('#errs'); if (errs) errs.innerHTML = '';
+  root.querySelector('.load-error')?.remove();
+  setActionButtons(true);
+  const host = root.querySelector('#errs') ?? root.querySelector('.hall-page') ?? root.firstElementChild;
+  if (host) {
+    const status = document.createElement(host.tagName === 'UL' ? 'li' : 'p');
+    status.className = 'game-load-status muted small'; status.setAttribute('role', 'status');
+    status.textContent = t('gameDataLoading'); host.append(status);
+  }
+  return act;
+}
+const actionCurrent = (act: { gen: number }): boolean => pendingAction === act && act.gen === navGen;
+function endAction(act: { gen: number }): void {
+  if (pendingAction !== act) return; // a newer action owns the guard now
+  pendingAction = null;
+  root.querySelector('.game-load-status')?.remove();
+  setActionButtons(false);
+}
+/** Surface a failed slow load in the screen's existing error slot (home #errs list, else an inline
+ *  warn) and leave the action button enabled, so clicking it again retries the load. */
+function showLoadError(msg: string = t('gameDataFailed')): void {
+  const errs = root.querySelector('#errs');
+  if (errs) { errs.innerHTML = `<li>${esc(msg)}</li>`; return; }
+  root.querySelector('.load-error')?.remove();
+  const host = root.querySelector('.hall-page') ?? root.firstElementChild;
+  if (!host) return;
+  const p = document.createElement('p');
+  p.className = 'warn load-error'; p.setAttribute('role', 'alert'); p.textContent = msg;
+  host.prepend(p);
+}
+
 export async function start(el: HTMLElement): Promise<void> {
   root = el;
   document.title = APP.title;
   document.documentElement.lang = getLang();
-  index = await loadIndex();
-  await loadFinance();
+  index = await loadIndex(); // home needs the countries index; the finance files do not block it
   document.addEventListener('keydown', onKey);
-  if (location.hash.startsWith('#r=')) { await openShared(location.hash); return; }
+  if (location.hash.startsWith('#r=')) { await openShared(location.hash); return; } // replay awaits full finance inside (see replay)
   intro();
+  // Warm the files after rendering. If warm-up fails, the next play action retries the failed file.
+  void loadFinance().catch(() => undefined);
 }
 
 // v0.21.0 (item 5 P1, B1): a shared life opened from its link — replayed read-only (never saved as a past life, the
@@ -120,6 +168,7 @@ const fmtThousands = (k: number) => compact(k);
 
 // ---------- home (H1, H4–H6, H8, H9, H11, X4)
 function intro(): void {
+  navGen++; // any pending home action is now stale
   sharedLife = false;
   const save = loadSave();
   const lives = pastLives();
@@ -197,7 +246,10 @@ function renderOdds(): void {
   const box = root.querySelector('#odds') as HTMLElement | null; if (!box) return;
   const [from, to] = oddsRange(home.era, home.year, NOW_YEAR, index.birthYears);
   const pop = homeByPop();
-  if (pop && !wppLoaded()) { void loadWpp().then(renderOdds); return; }
+  if (pop && !wppLoaded()) {
+    void loadWpp().then(renderOdds).catch(() => { if (root.querySelector('#odds') === box && homeByPop()) showLoadError(); });
+    return;
+  }
   const o = birthShares(index, from, to, 9, weightFor(pop));
   const lead = o.rows[0]?.share ?? 1;
   const title = home.era === 'now' ? t('oddsTitleNow') : from === to ? t('oddsTitleYear', { year: from }) : t('oddsTitleRange', { from, to });
@@ -228,7 +280,7 @@ function oddsTable(from: number, to: number, pop = false): void {
     dlg.querySelector('#tbl-close')!.addEventListener('click', () => dlg.close());
   };
   draw();
-  if (!wppLoaded()) void loadWpp().then(() => { if (dlg.open) draw(); });
+  if (!wppLoaded()) void loadWpp().then(() => { if (dlg.open) draw(); }).catch(() => undefined);
   dlg.addEventListener('close', () => dlg.remove());
   root.appendChild(dlg); dlg.showModal();
 }
@@ -287,6 +339,7 @@ function openHelp(): void {
 const epitaph = { get: (id: string) => cleanEpitaph(pref.get(epitaphKey(APP.storagePrefix, id)) ?? ''),
   set: (id: string, v: string) => { const k = epitaphKey(APP.storagePrefix, id); const c = cleanEpitaph(v); try { if (c) localStorage.setItem(k, c); else localStorage.removeItem(k); } catch { /* storage off */ } return c; } };
 function hall(): void {
+  navGen++; // any pending action from home is now stale
   const lives = pastLives();
   view(`${header()}
 <section class="hall-page" id="hall"><h1 tabindex="-1" class="serif">${esc(t('hallTitle'))}</h1>
@@ -307,6 +360,7 @@ ${lives.length ? `<ol class="hall">${lives.map((l, i) => { const ep = epitaph.ge
 }
 
 function about(): void {
+  navGen++; // any pending action from home is now stale
   view(`${header()}
 <section class="card"><h1 tabindex="-1">${esc(t('aboutTitle'))}</h1>
 <p>${esc(t('aboutBody'))}</p>
@@ -347,14 +401,22 @@ async function rollAnim(year: number, iso: string, pop = false): Promise<void> {
 }
 
 async function birth(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate = false): Promise<void> {
-  if (cfg.by === 'pop') await loadWpp();
+  const act = beginAction(); if (!act) return; // cfg/paceMin were captured at the click; one slow action at a time
+  return birthLoaded(cfg, paceMin, animate, act)
+    .catch(() => { if (actionCurrent(act)) showLoadError(); }) // stay put, button re-enabled below: click again to retry
+    .finally(() => endAction(act));
+}
+async function birthLoaded(cfg: LifeConfig, paceMin: 30 | 60 | 90, animate: boolean, act: { gen: number }): Promise<void> {
+  await loadFinance(); // full prerequisites (markets + housing + WPP, incl. by:'pop') before any simulation
+  if (!actionCurrent(act)) return; // navigated away while waiting: do not simulate or navigate
   const b = drawBirth(index, cfg, undefined, wppLoaded());
   if ('infeasible' in b) { alert(b.reason); return; }
   await preloadDemography(b.iso);
+  if (!actionCurrent(act)) return;
   const s = newLife(bundle(), cfg);
   if ('infeasible' in s) { alert(s.reason); return; }
   setMoneyCountry(s.born.iso);
-  if (animate) await rollAnim(s.born.year, s.born.iso, cfg.by === 'pop');
+  if (animate) { await rollAnim(s.born.year, s.born.iso, cfg.by === 'pop'); if (!actionCurrent(act)) return; }
   const tbl = tableFor(bundle(), s);
   const e0 = lifeExpectancy(tbl);
   const demo = bundle().demography(s.born.iso);
@@ -1156,7 +1218,7 @@ function persist(): void {
 }
 
 async function replay(cfg: LifeConfig, years: number, acts: Action[]): Promise<LifeState | null> {
-  if (cfg.by === 'pop') await loadWpp();
+  await loadFinance(); // markets + housing + WPP before simulating (shared-link path arrives here too; single-flight makes repeats free)
   const b = drawBirth(index, cfg, undefined, wppLoaded());
   if ('infeasible' in b) return null;
   await preloadDemography(b.iso);
@@ -1170,22 +1232,35 @@ async function replay(cfg: LifeConfig, years: number, acts: Action[]): Promise<L
 // X4: resume the life in progress (deterministic replay of the recorded recipe)
 async function resume(raw: NonNullable<ReturnType<typeof loadSave>>): Promise<void> {
   const sv = { ...raw, cfg: migrateSaveCfgHR(migrateSaveCfgL2(migrateSaveCfg(raw.cfg, raw.years), raw.years), raw.years) }; // C0: pre-v0.9.0 saves switch to occupations from here on; v0.24.0: pre-v0.24 saves keep the old health dynamics for their recorded years
-  const s = await replay(sv.cfg, sv.years, sv.actions ?? []);
-  if (!s) { clearSave(); intro(); return; }
-  if (s.death) { run = { s, cfg: sv.cfg, paceMin: sv.paceMin, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false }; death(false); return; }
-  startLife(s, sv.cfg, sv.paceMin, (SPEEDS as readonly number[]).includes(sv.speed) ? (sv.speed as Speed) : 1);
+  const act = beginAction(); if (!act) return;
+  try {
+    const s = await replay(sv.cfg, sv.years, sv.actions ?? []); // replay awaits the full finance prerequisites first
+    if (!actionCurrent(act)) return; // navigated away while waiting: leave that screen (and the save) alone
+    if (!s) { clearSave(); intro(); return; }
+    if (s.death) { run = { s, cfg: sv.cfg, paceMin: sv.paceMin, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false }; death(false); return; }
+    startLife(s, sv.cfg, sv.paceMin, (SPEEDS as readonly number[]).includes(sv.speed) ? (sv.speed as Speed) : 1);
+  } catch {
+    if (actionCurrent(act)) showLoadError(); // save untouched: clicking Continue again retries
+  } finally { endAction(act); }
 }
 // H11: reopen a past life's death record
 async function reopen(l: PastLife): Promise<void> {
   if (!l.cfg) { toast(t('reopenNA')); return; }
   const cfg = migrateSaveCfgHR(l.cfg, 200); // v0.24.0: a life recorded before health recovery replays with the old health dynamics
-  let s = await replay(cfg, l.years ?? 200, l.actions ?? []);
-  if (!s) { toast(t('reopenNA')); return; }
-  // v0.8.1: never depend on the recorded year count — if the replay stops short of death, run the life on to its end
-  for (let i = 0; i < 200 && !s.death; i++) s = advanceYear(bundle(), s, contentEvents);
-  if (!s.death) { toast(t('reopenNA')); return; }
-  run = { s, cfg, paceMin: l.paceMin ?? 60, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false };
-  death(false, true, l.rec);
+  const years = l.years ?? 200, acts = l.actions ?? [], paceMin = l.paceMin ?? 60, rec = l.rec; // captured at the click
+  const act = beginAction(); if (!act) return;
+  try {
+    let s = await replay(cfg, years, acts); // replay awaits the full finance prerequisites first
+    if (!actionCurrent(act)) return; // navigated away while waiting
+    if (!s) { showLoadError(t('reopenNA')); return; }
+    // v0.8.1: never depend on the recorded year count — if the replay stops short of death, run the life on to its end
+    for (let i = 0; i < 200 && !s.death; i++) s = advanceYear(bundle(), s, contentEvents);
+    if (!s.death) { showLoadError(t('reopenNA')); return; }
+    run = { s, cfg, paceMin, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false };
+    death(false, true, rec);
+  } catch {
+    if (actionCurrent(act)) showLoadError(); // button re-enabled in finally: click again to retry
+  } finally { endAction(act); }
 }
 
 // ---------- final moments (E1) + death record (E2) + share (E4)

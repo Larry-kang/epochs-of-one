@@ -5462,6 +5462,20 @@ null
 "이 링크는 v{v}에서 만들어졌습니다(현재 v{cur}). 버전이 다르면 다시 볼 수 없습니다.",
 "Liên kết này từ v{v}; hiện là v{cur}. Không thể xem lại giữa các phiên bản."
 ],
+"gameDataLoading": [
+"正在載入遊戲資料…",
+"Loading game data…",
+"ゲームデータを読み込み中…",
+"게임 데이터를 불러오는 중…",
+"Đang tải dữ liệu trò chơi…"
+],
+"gameDataFailed": [
+"遊戲資料暫時載入失敗，請再試一次。",
+"Game data could not load. Please try again.",
+"ゲームデータを読み込めませんでした。もう一度お試しください。",
+"게임 데이터를 불러오지 못했습니다. 다시 시도해 주세요.",
+"Không thể tải dữ liệu trò chơi. Vui lòng thử lại."
+],
 "replayBad": [
 "這個分享連結無法讀取，可能不完整。",
 "This share link can't be read; it may be incomplete.",
