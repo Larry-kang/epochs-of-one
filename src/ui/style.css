@@ -326,9 +326,8 @@ dialog.spend details { margin-top: 10px; } dialog.spend summary { cursor: pointe
 /* batch 2: same-second companions */
 .peers { list-style: none; margin: 0; padding: 0; }
 .peers li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--rule); font-size: 14px; }
-.peers li > span:first-child { min-width: 0; }
+.peers li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .peers li > span:last-child { white-space: nowrap; flex-shrink: 0; }
-.peers li small { white-space: nowrap; }
 .peers li.gone { color: var(--ink3); }
 
 /* batch 2: language picker */
