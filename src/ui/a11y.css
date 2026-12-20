@@ -76,7 +76,7 @@ html { scroll-padding-top: 84px; touch-action: manipulation; }
 .skip-link:focus-visible { top: 8px; outline: 3px solid var(--ring, var(--focus)); outline-offset: 2px; }
 main#app:focus { outline: none; }
 
-/* The switch lives in its own row before #app: no control or focus ring can sit under it. */
+/* The switch is in the header except during compact play, when it sits in the existing menu. */
 .skin-toolbar { display: flex; align-items: center; gap: 12px; max-width: 1200px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); }
 @media (max-width: 700px) {
   .skin-toolbar { padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }
@@ -85,3 +85,8 @@ main#app:focus { outline: none; }
 .skin-switch { display: flex; flex: none; margin-inline-start: auto; width: max-content; max-width: 100%; gap: 0; padding: 2px; background: var(--card); border: 1px solid var(--rule); border-radius: 999px; }
 .skin-switch button { min-height: 44px; min-width: 44px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: 600 13px/1.2 var(--sans); }
 .skin-switch button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.menu .skin-switch { width: auto; margin: 4px 6px; }
+.menu .skin-switch button { flex: 1; justify-content: center; }
+@media (max-width: 700px) {
+  .menu { top: calc(100% + 4px); max-height: 70vh; max-height: 70dvh; overflow-y: auto; }
+}

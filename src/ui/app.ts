@@ -131,6 +131,7 @@ export async function start(el: HTMLElement): Promise<void> {
   document.documentElement.lang = getLang();
   index = await loadIndex(); // home needs the countries index; the finance files do not block it
   document.addEventListener('keydown', onKey);
+  compactSkin.addEventListener('change', placeSkinSwitch);
   if (location.hash.startsWith('#r=')) { await openShared(location.hash); return; } // replay awaits full finance inside (see replay)
   intro();
   // Warm the files after rendering. If warm-up fails, the next play action retries the failed file.
@@ -155,15 +156,39 @@ async function openShared(hash: string): Promise<void> {
   death(false, true);
 }
 
+const compactSkin = window.matchMedia('(max-width: 700px)');
+
+function placeSkinSwitch(): void {
+  const toolbar = document.querySelector('.skin-toolbar');
+  const skin = document.querySelector('.skin-switch');
+  if (!toolbar || !skin) return;
+  const menu = compactSkin.matches ? root.querySelector<HTMLElement>('#menu') : null;
+  const target = menu ?? toolbar;
+  const focused = skin.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+  toolbar.toggleAttribute('hidden', !!menu);
+  if (skin.parentElement === target) return;
+  if (menu) menu.insertBefore(skin, menu.querySelector('#leave'));
+  else toolbar.append(skin);
+  // Resizing must not strand keyboard focus inside a closed menu.
+  if (focused) {
+    if (menu?.hidden) root.querySelector<HTMLElement>('#more')?.focus();
+    else focused.focus();
+  }
+}
+
 function view(html: string, focusSel = 'h1'): void {
   choiceReturnFocus = null;
   if (run) { cancelAnimationFrame(run.raf); }
   clearTimeout(autoTimer);
   const skinToolbar = document.querySelector('.skin-toolbar');
   skinToolbar?.querySelector('.kicker-line')?.remove();
+  const menuSkin = root.querySelector('#menu .skin-switch');
+  // Keep the initialized radios and their event listeners across view renders.
+  if (menuSkin) skinToolbar?.append(menuSkin);
   root.innerHTML = html;
   const homeKicker = root.querySelector('.home .kicker-line');
   if (homeKicker) skinToolbar?.prepend(homeKicker);
+  placeSkinSwitch();
   (root.querySelector(focusSel) as HTMLElement | null)?.focus();
 }
 const header = (sub = '') => `<header class="top"><span class="brand">${esc(APP.title)}</span>${sub}</header>`;
@@ -511,8 +536,8 @@ function lifeView(): void {
       <button class="pill" id="auto" aria-pressed="${autoOn()}">${esc(t('autoLabel'))}</button>
     </div>
     <button class="pill" id="skip-dec">${esc(t('skipDecision'))} »</button>
-    ${musicBtn()}<span class="menu-wrap"><button class="pill" id="more" aria-haspopup="true" aria-expanded="false" aria-label="${esc(t('moreMenu'))}">⋯</button>
-      <span class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="auto-plan-m">${esc(t('autoLifeTitle'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</span></span>
+    ${musicBtn()}<div class="menu-wrap"><button class="pill" id="more" aria-haspopup="true" aria-expanded="false" aria-label="${esc(t('moreMenu'))}">⋯</button>
+      <div class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="auto-plan-m">${esc(t('autoLifeTitle'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</div></div>
   </div>
 </header>
 <div class="scene-banner" id="scene"></div>
@@ -577,7 +602,12 @@ function lifeView(): void {
   });
   renderLife(true);
 }
-const closeMenu = () => { const m = root.querySelector('#menu') as HTMLElement | null; if (m) m.hidden = true; };
+const closeMenu = () => {
+  const m = root.querySelector<HTMLElement>('#menu');
+  if (!m) return;
+  m.hidden = true;
+  root.querySelector('#more')?.setAttribute('aria-expanded', 'false');
+};
 
 /** Annual policy is independent from the older auto-choice button. */
 function autoPlanSheet(): void {
@@ -682,9 +712,17 @@ function onKey(e: KeyboardEvent): void {
   const box = root.querySelector<HTMLElement>('#choice');
   const expanded = !!box && !box.hidden && !box.classList.contains('min');
   if (expanded && e.key === 'Tab' && box.contains(document.activeElement)) { keepChoiceFocus(e, box); return; }
+  if (e.key !== 'Escape' && (e.target as HTMLElement)?.closest?.('.skin-switch')) return;
   const onButton = !!(e.target as HTMLElement)?.closest?.('button, a');
   if (e.key === 'Escape') {   // batch 3 #8: Esc closes the menu, a panel, a prompt (= "later") or minimises a decision
-    const m = root.querySelector('#menu') as HTMLElement | null; if (m && !m.hidden) { e.preventDefault(); closeMenu(); return; }
+    const m = root.querySelector<HTMLElement>('#menu');
+    if (m && !m.hidden) {
+      e.preventDefault();
+      const restoreMenuFocus = m.contains(document.activeElement);
+      closeMenu();
+      if (restoreMenuFocus) root.querySelector<HTMLElement>('#more')?.focus();
+      return;
+    }
     const pc = root.querySelector('#panel:not([hidden]) #p-cancel') as HTMLElement | null; if (pc) { e.preventDefault(); pc.click(); return; }
     if (expanded) { e.preventDefault(); ((box.querySelector('#nudge-later') ?? box.querySelector('#dec-min')) as HTMLElement | null)?.click(); return; }
   }
