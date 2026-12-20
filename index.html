@@ -14,11 +14,13 @@
   </head>
   <body>
     <a class="skip-link" href="#app">跳到主要內容</a>
-    <main id="app" tabindex="-1" aria-live="polite"></main>
-    <div class="skin-switch" role="radiogroup" aria-label="外觀">
-      <button type="button" role="radio" data-skin="classic" aria-checked="true">經典</button>
-      <button type="button" role="radio" data-skin="pixel" aria-checked="false">像素</button>
+    <div class="skin-toolbar">
+      <div class="skin-switch" role="radiogroup" aria-label="外觀">
+        <button type="button" role="radio" data-skin="classic" aria-checked="true">經典</button>
+        <button type="button" role="radio" data-skin="pixel" aria-checked="false">像素</button>
+      </div>
     </div>
+    <main id="app" tabindex="-1" aria-live="polite"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
