@@ -35,7 +35,7 @@ export function syncThemeColor(skin: Skin = SKINS.find((s) => s.id === readSkin(
   });
 }
 
-/** Wire the static switch in index.html (outside #app, so app re-renders never remove it). */
+/** Wire the persistent switch from index.html; the app moves the same node between header and menu. */
 export function initSkinSwitch(): void {
   applySkin(readSkin());
   const group = document.querySelector<HTMLElement>('.skin-switch');

@@ -114,11 +114,47 @@ test.describe('skins: switch 「經典／像素」', () => {
     await toBirth(page, 'skin-ingame-1', { country: 'TWN', year: 1990 });
     await page.locator('#begin').click();
     await page.locator('#topbar').waitFor();
-    await page.locator('.skin-switch [data-skin="pixel"]').click();
+    const more = page.locator('#more');
+    const group = page.locator('#menu .skin-switch');
+    await expect(page.locator('.skin-toolbar')).toBeHidden();
+    await expect(page.locator('.skin-switch')).toHaveCount(1);
+    await expect(group).toBeHidden();
+    await more.click();
+    await expect(group).toBeVisible();
+    const pixel = group.locator('[data-skin="pixel"]');
+    const classic = group.locator('[data-skin="classic"]');
+    for (const option of [classic, pixel]) {
+      const box = await option.boundingBox();
+      expect(box && box.width >= 43.5 && box.height >= 43.5).toBe(true);
+    }
+    await pixel.click();
     expect(await skinAttr(page)).toBe('pixel');
-    await page.locator('#pause').click();
-    await page.locator('.skin-switch [data-skin="classic"]').click();
+    await expect(pixel).toBeFocused();
+    await expect(pixel).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('ArrowLeft');
     expect(await skinAttr(page)).toBeNull();
+    await expect(classic).toBeFocused();
+    const pause = await page.locator('#pause').textContent();
+    await pixel.focus();
+    await page.keyboard.press('Space');
+    expect(await skinAttr(page)).toBe('pixel');
+    await expect(page.locator('#pause')).toHaveText(pause ?? '');
+    await page.keyboard.press('Escape');
+    await expect(group).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await page.setViewportSize({ width: 1280, height: 844 });
+    const headerPixel = page.locator('.skin-toolbar .skin-switch [data-skin="pixel"]');
+    await expect(headerPixel).toBeVisible();
+    await headerPixel.focus();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(more).toBeFocused();
+    await more.click();
+    await pixel.click();
+    await page.locator('#leave').click();
+    await expect(page.locator('.skin-toolbar .skin-switch [data-skin="pixel"]')).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await expect(page.locator('.skin-toolbar .skin-switch [data-skin="pixel"]')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('skin is independent of light/dark: switching skin keeps data-theme, switching light/dark keeps the skin', async ({ page }) => {

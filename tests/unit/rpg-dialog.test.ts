@@ -105,9 +105,8 @@ describe('skins: index.html markup (skip link, safe area, boot script, switch, t
     expect(inner).toMatch(/<button type="button" role="radio" data-skin="classic" aria-checked="true">經典<\/button>/);
     expect(inner).toMatch(/<button type="button" role="radio" data-skin="pixel" aria-checked="false">像素<\/button>/);
     expect(html).not.toMatch(/<html[^>]*data-skin=/); // no JS → classic
-    const body = html.slice(html.indexOf('<body'));
-    const mainEnd = body.indexOf('</main>');
-    expect(body.indexOf('class="skin-switch"'), 'skin switch after </main> (phones: in flow at the end of the page)').toBeGreaterThan(mainEnd);
+    const toolbar = /<div class="skin-toolbar">\s*<div class="skin-switch"[\s>][\s\S]*?<\/div>\s*<\/div>\s*<main id="app"[\s>]/.exec(html);
+    expect(toolbar, 'skin switch is inside the top toolbar immediately before #app').not.toBeNull();
   });
 
   it('static theme-color metas are the classic colours (light/dark), so no JS → classic', () => {
