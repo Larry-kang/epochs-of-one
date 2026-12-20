@@ -1,6 +1,7 @@
 import type { Iso3, Sex } from '../data/types.ts';
 import type { CreditState, PersonalLoan, Portfolio } from '../finance/types.ts';
 import type { Edu } from '../economy/household.ts';
+import type { Rental, RentalTerm } from '../finance/rental.ts';
 import type { PersonName } from '../content/names.ts';
 
 export interface Stats { health: number; happy: number; smart: number; social: number }
@@ -9,6 +10,7 @@ export interface YearRow {
   unemployed: boolean; inLabor: boolean; inflation: number; est: string[]; stats: Stats; eventIds: string[];
   /** P0: taxes paid, rent paid, student (part-time) flag */
   tax: number; rent: number; studying: boolean;
+  rentalIncome?: number; rentalCost?: number; rentalCashflow?: number; rentalEquity?: number;
 }
 export interface LifeEvent { age: number; id: string; vars?: Record<string, number | string> }
 export type Phase = 'setup' | 'birth' | 'life' | 'dead';
@@ -17,6 +19,7 @@ import type { PriceAsset } from '../finance/returns.ts';
 export type Action = { t: 'speed'; speed: number } | { t: 'pause'; paused: boolean }
   | { t: 'alloc'; age: number; target: Partial<Record<InvestAsset, number>>; levBase?: PriceAsset; levK?: number }
   | { t: 'buyHouse'; age: number; term?: number } | { t: 'sellHouse'; age: number }
+  | { t: 'buyRental'; age: number; term: RentalTerm } | { t: 'sellRental'; age: number }
   | { t: 'loan'; age: number; amount: number; term: number; purpose: 'invest' | 'cash' | 'bridge' }
   | { t: 'annuity'; age: number; amount: number }
   | { t: 'autoJob'; age: number; accept: boolean }
@@ -47,6 +50,7 @@ export interface LifeState {
   name: PersonName; family: Family; career: Career;
   econ: { cash: number; incomeReal: number; pct: number; employed: boolean; earnSum: number; earnN: number; annuity: number; retired: boolean };
   house?: House;
+  rental?: Rental;
   portfolio: Portfolio; credit: CreditState; loans: PersonalLoan[];
   flags: Record<string, number | boolean | string>;
   actions: Action[]; years: YearRow[]; events: LifeEvent[];

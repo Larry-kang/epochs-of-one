@@ -423,3 +423,20 @@ dialog.spend details { margin-top: 10px; } dialog.spend summary { cursor: pointe
 .stone .epitaph { font-size: 16px; min-height: 1.6em; overflow-wrap: anywhere; }
 .stone .ep-input { width: 100%; }
 .stone .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* Rental offer and ledger keep the life game's paper-and-ink hierarchy. */
+dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); max-width: none; }
+.rental-method { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.rental-method select { width: 100%; min-height: 44px; min-width: 0; }
+.rental-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 6px 12px; margin: 12px 0; }
+.rental-facts dt { color: var(--ink2); overflow-wrap: anywhere; }
+.rental-facts dd { margin: 0; text-align: end; font-family: var(--mono); font-weight: 600; overflow-wrap: anywhere; }
+.rental-ledger, .rental-review { border-top: 1px solid var(--rule); padding-top: 8px; }
+.rental-ledger h3, .rental-review h3 { margin: 0; }
+.rental .row { flex-wrap: wrap; }
+.rental .row button { min-height: 44px; }
+@media (max-width: 430px) {
+  dialog.rental { padding: 14px 16px; }
+  .rental-method { grid-template-columns: 1fr; }
+  .rental-facts { gap: 5px 9px; }
+}
