@@ -17,6 +17,7 @@ for (const [width, height, skin, lang] of [
     }, { skin, lang });
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     await expect(page.locator(`[data-skin="${skin}"][aria-checked="true"]`)).toBeVisible();
+    await expect(page.locator('.kicker-line')).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const blocked = async (selector: string) => page.evaluate((query) => {
       const rail = document.querySelector('.skin-switch')!.getBoundingClientRect();
@@ -34,12 +35,14 @@ for (const [width, height, skin, lang] of [
       return {
         beforeContent: r.bottom <= main.top + 1,
         alignedRight: r.left + r.width / 2 > innerWidth / 2,
+        sharesVersionRow: el.parentElement === document.querySelector('.kicker-line')?.parentElement,
+        versionToLeft: (document.querySelector('.kicker-line')?.getBoundingClientRect().right ?? Infinity) <= r.left,
       };
     });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(() => blocked('.foot button, .foot a, .foot select')).toEqual([]);
     await page.locator('#about').click({ trial: true });
     await page.locator('.release-notes-link').click({ trial: true });
-    expect(placement).toEqual({ beforeContent: true, alignedRight: true });
+    expect(placement).toEqual({ beforeContent: true, alignedRight: true, sharesVersionRow: true, versionToLeft: true });
   });
 }

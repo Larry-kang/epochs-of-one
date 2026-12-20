@@ -159,7 +159,11 @@ function view(html: string, focusSel = 'h1'): void {
   choiceReturnFocus = null;
   if (run) { cancelAnimationFrame(run.raf); }
   clearTimeout(autoTimer);
+  const skinToolbar = document.querySelector('.skin-toolbar');
+  skinToolbar?.querySelector('.kicker-line')?.remove();
   root.innerHTML = html;
+  const homeKicker = root.querySelector('.home .kicker-line');
+  if (homeKicker) skinToolbar?.prepend(homeKicker);
   (root.querySelector(focusSel) as HTMLElement | null)?.focus();
 }
 const header = (sub = '') => `<header class="top"><span class="brand">${esc(APP.title)}</span>${sub}</header>`;

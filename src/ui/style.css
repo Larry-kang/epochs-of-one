@@ -435,7 +435,7 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
 .rental-facts dd { margin: 0; text-align: end; font-family: var(--mono); font-weight: 600; overflow-wrap: anywhere; }
 .rental-ledger, .rental-review { border-top: 1px solid var(--rule); padding-top: 8px; }
 .rental-ledger h3, .rental-review h3 { margin: 0; }
-.rental .row { flex-wrap: wrap; }
+.rental .row { flex-wrap: wrap; padding-block-end: 8px; }
 .rental .row button { min-height: 44px; }
 @media (max-width: 430px) {
   dialog.rental { padding: 14px 16px; }

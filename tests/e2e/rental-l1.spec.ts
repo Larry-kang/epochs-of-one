@@ -31,9 +31,10 @@ const stagedActions = (page: Page) => page.evaluate(() => {
   const value = localStorage.getItem('epochs.save.v1');
   return value ? (JSON.parse(value).actions ?? []).filter((a: { t: string }) => a.t === 'buyRental' || a.t === 'sellRental') : [];
 });
-for (const width of [390, 1280]) {
-  test(`manual one-rental quote, confirmation, ownership reload, and sale at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
+for (const [width, height, skin] of [[390, 844, 'classic'], [1280, 844, 'classic'], [1280, 800, 'pixel']] as const) {
+  test(`manual one-rental quote, confirmation, ownership reload, and sale at ${width}x${height} ${skin}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((s) => localStorage.setItem('eoo-theme', s), skin);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((save) => {
@@ -50,6 +51,13 @@ for (const width of [390, 1280]) {
     await panel.locator('#rental-term').selectOption('0');
     await expect(panel.locator('#rental-term')).toHaveValue('0');
     await panel.locator('#rental-term').selectOption('30');
+    await panel.locator('#rental-buy').scrollIntoViewIfNeeded();
+    const bottomRoom = await panel.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const end = Math.max(...Array.from(el.querySelectorAll('.row button'), (b) => b.getBoundingClientRect().bottom));
+      return el.getBoundingClientRect().bottom - end;
+    });
+    expect(bottomRoom).toBeGreaterThanOrEqual(22);
     await panel.locator('#rental-buy').click();
     await expect(panel.locator('#rental-review-title')).toBeFocused();
     await expect.poll(() => stagedActions(page)).toEqual([]);
