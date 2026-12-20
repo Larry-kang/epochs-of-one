@@ -9,6 +9,7 @@ import { annualTable, type AnnualTable, MAX_AGE } from '../demography/lifeTable.
 import { sampleBirth, sampleYear, type Birth, type BirthConstraints, NO_CONSTRAINTS, type Infeasible } from '../demography/birth.ts';
 import { incomeAt, sigmaFromGini, type IncomeDist } from '../economy/income.ts';
 import { rngFromString, stream } from '../rng/streams.ts';
+import { RENTAL, rentalSale, rentalYear, type Rental, type RentalTerm } from '../finance/rental.ts';
 import { PARAMS } from '../params.ts';
 import { emptyCredit, emptyPortfolio, settleCash } from '../finance/types.ts';
 import type { HousingPension, MarketsData } from '../finance/marketData.ts';
@@ -367,6 +368,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   // ---- M4 markets: positions carried from last year-end move first
   let portfolio = s.portfolio;
   let house = s.house ? { ...s.house } : undefined;
+  let rental = s.rental ? { ...s.rental } : undefined;
   let loans = s.loans.map((l) => ({ ...l }));
   const m = data.markets;
   const piOf = (iso: string, y: number) => seriesAt(data.country(iso).series.cpi, y).v;
@@ -388,12 +390,34 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     house.value *= 1 + hr.r;
     if (hr.est) { est.push('house'); house.est = true; }
   }
+  const hadRental = !!rental;
+  let rentalRent = 0, rentalCost = 0, rentalPaid = 0;
+  if (rental) {
+    const hr = data.hp ? houseReturn(data.hp, rental.country, calYear, uBoot) : { r: 0, est: true };
+    rental.value *= 1 + hr.r;
+    if (hr.est) est.push('rental');
+    // Disjoint stream leaves every existing non-rental draw in the same order.
+    const draws = rngFromString(`${s.seed}:rental:${rental.boughtYear}:${calYear}`);
+    const outcome = rentalYear(rental.grossRent, rental.value, rental.vacant, draws.next(), draws.next());
+    rental.vacant = outcome.months === 0;
+    rental.lastOccupiedMonths = outcome.months;
+    rental.lastRepair = outcome.repair;
+    rentalRent = outcome.rent * frac;
+    // Routine costs are prorated at death; a repair, when triggered, is a one-off.
+    rentalCost = (outcome.cost - outcome.repair) * frac + outcome.repair;
+    rental.lastCashflow = rentalRent - rentalCost;
+  }
   // ---- M5 debt service due this year (floating nominal rates; balances real)
-  const dues: { kind: 'mortgage' | 'loan'; i: number; rate: number; due: number }[] = [];
+  const dues: { kind: 'mortgage' | 'loan' | 'rental'; i: number; rate: number; due: number }[] = [];
   if (house && house.balance > 0) {
     const rate = lr.i + PARAMS.mortgageSpread.value;
     dues.push({ kind: 'mortgage', i: -1, rate, due: pmt(house.balance, rate, house.termLeft) });
     if (lr.est) est.push('lendRate');
+  }
+  if (rental && rental.balance > 0) {
+    const full = rental.balance * (1 + rental.rate);
+    const due = rental.termLeft <= 1 ? full : Math.min(full, rental.payment);
+    dues.push({ kind: 'rental', i: -1, rate: rental.rate, due });
   }
   loans.forEach((l, i) => {
     if (l.status !== 'active') return;
@@ -409,7 +433,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   if (credit.unsecuredDebt > 0 && income > 0) { garnish = Math.min(credit.unsecuredDebt, PARAMS.garnish.value * income * frac); credit.unsecuredDebt -= garnish; }
   // a dying person's flows are pro-rated to the fraction of the year lived
   const inc = income * frac, cons = consumption * frac, taxF = tax * frac;
-  cash = settleCash({ cash, income: inc - taxF - garnish - totalDue * frac, consumption: cons, inflation: pi * frac });
+  cash = settleCash({ cash, income: inc - taxF - garnish - totalDue * frac + rentalRent - rentalCost, consumption: cons, inflation: pi * frac });
   // liquidity: cover a deficit by selling investments (always, even without targets)
   if (cash < 0 && investedValue(portfolio) > 0) {
     const lq = rebalanceStep({ ...portfolio, rebalance: false }, cash, () => false);
@@ -438,6 +462,28 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
         emit('foreclosure', { amount: Math.round(proceeds) }); stats.happy -= 12; freeze(); credit.defaults += 1;
         house = undefined;
       }
+    } else if (du.kind === 'rental' && rental) {
+      rentalPaid = paid * frac;
+      rental.lastCashflow = rentalRent - rentalCost - rentalPaid;
+      if (dies) {
+        rental.balance = Math.max(0, (rental.balance * (1 + rental.rate * frac) - rentalPaid) / (1 + pi * frac));
+        continue;
+      }
+      rental.missed = unpaid > 1e-6 ? rental.missed + 1 : 0;
+      rental.balance = Math.max(0, (rental.balance * (1 + rental.rate) - paid + (rental.missed ? PARAMS.lateFee.value * du.due : 0)) / (1 + pi));
+      rental.termLeft = Math.max(1, rental.termLeft - 1);
+      rental.payment /= 1 + pi;
+      if (rental.balance < 1e-6) {
+        rental.balance = 0; rental.termLeft = 0; rental.payment = 0;
+      } else if (rental.missed === 1) {
+        emit('rentalPaymentMissed');
+      } else if (rental.missed >= 2) {
+        const amount = rentalSale(rental);
+        if (amount >= 0) cash += amount;
+        else credit.unsecuredDebt += -amount;
+        emit('rentalForeclosure', { amount: Math.round(amount) });
+        freeze(); credit.defaults += 1; rental = undefined;
+      }
     } else if (du.kind === 'loan') {
       const l = loans[du.i]!;
       l.missed = unpaid > 1e-6 ? l.missed + 1 : 0;
@@ -454,7 +500,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
     }
   }
   loans = loans.filter((l) => l.status === 'active' || calYear - l.startYear < 1);
-  const dueMissed = payShare < 1 || !!house?.missed || loans.some((l) => l.missed > 0);
+  const dueMissed = payShare < 1 || !!house?.missed || !!rental?.missed || loans.some((l) => l.missed > 0);
   const reserve = Math.max(0, consumption + totalDue);
   const unsecuredBalance = credit.unsecuredDebt + loans.reduce((sum, l) => sum + (l.status === 'active' ? l.balance : 0), 0);
   const employed = inLabor && !unemployed;
@@ -515,14 +561,18 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   }
   const invested = investedValue(portfolio);
   const houseEquity = house ? house.value - house.balance : 0;
+  const rentalEquity = rental ? rental.value - rental.balance : 0;
   const debt = loans.reduce((a, l) => a + (l.status === 'active' ? l.balance : 0), 0) + credit.unsecuredDebt;
-  const row: YearRow = { age, calYear, income: inc, consumption: actualCons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt, pension: pension * frac,
-    debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying };
+  const row: YearRow = { age, calYear, income: inc, consumption: actualCons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt + rentalEquity, pension: pension * frac,
+    debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying,
+    ...(hadRental ? { rentalIncome: rentalRent, rentalCost, rentalCashflow: rentalRent - rentalCost - rentalPaid, rentalEquity } : {}) };
   const next: LifeState = {
     ...s, phase: dies ? 'dead' : 'life', age: dies ? age : age + 1, stats: { health: clampStat(stats.health), happy: clampStat(stats.happy), smart: clampStat(stats.smart), social: clampStat(stats.social) },
     econ: { cash, incomeReal: inc, pct, employed: inLabor && !unemployed, earnSum, earnN, annuity: s.econ.annuity, retired: retired && !!data.hp },
     career, family, portfolio, house, loans, credit, years: [...s.years, row], events: evs, flags,
   };
+  if (rental) next.rental = rental;
+  else if (s.rental) delete next.rental;
   if (dies) next.death = { age, frac, year: calYear, cause: causeLabel(age) };
   delete next.autoJob;
   if (upgradedAuto && profile && !dies) {
@@ -636,6 +686,24 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
     }
     return next;
   }
+  if (a.t === 'buyRental') {
+    if (a.age !== s.age || (a.term !== 0 && a.term !== 30)) return s;
+    const q = rentalQuote(_data, s, a.term);
+    if (!q.ok) return s;
+    const rental: Rental = { country: s.cur, value: q.price, boughtYear: s.born.year + s.age, grossRent: q.price * RENTAL.grossYield,
+      balance: q.loan, rate: q.rate, payment: q.pmt, termLeft: a.term, missed: 0, vacant: false };
+    return { ...s, rental, econ: { ...s.econ, cash: q.cashAfter }, actions,
+      events: [...s.events, { age: s.age, id: 'rentalBought', vars: { amount: Math.round(q.down) } }] };
+  }
+  if (a.t === 'sellRental') {
+    if (a.age !== s.age || !s.rental || s.death) return s;
+    const amount = rentalSale(s.rental);
+    const next = { ...s, econ: { ...s.econ, cash: s.econ.cash + Math.max(0, amount) },
+      credit: { ...s.credit, unsecuredDebt: s.credit.unsecuredDebt + Math.max(0, -amount) }, actions,
+      events: [...s.events, { age: s.age, id: 'rentalSold', vars: { amount: Math.round(amount) } }] };
+    delete next.rental;
+    return next;
+  }
   const q = decisionQuote(_data, s);
   const year = s.born.year + s.age;
   if (a.t === 'buyHouse') {
@@ -670,6 +738,36 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
   return { ...s, actions };
 }
 
+function rentalPayment(r: Rental | undefined): number {
+  if (!r || r.balance <= 0) return 0;
+  return r.termLeft <= 1 ? r.balance * (1 + r.rate) : r.payment;
+}
+
+export function rentalQuote(data: DataBundle, s: LifeState, term: RentalTerm = 30) {
+  const year = s.born.year + s.age;
+  const q = decisionQuote(data, s);
+  const price = q.house.price;
+  const loan = term ? price * RENTAL.ltv : 0;
+  const down = price - loan;
+  const rate = term ? Math.max(0, q.house.rate) : 0;
+  const payment = term ? pmt(loan, rate, term) : 0;
+  const operatingCost = price * RENTAL.upkeep;
+  // Baseline quote is an illustrative 11 months. Stress pairs a full vacancy with one big repair.
+  const gross = price * RENTAL.grossYield * 11 / 12;
+  const existing = s.loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.pmt, 0)
+    + (s.house && s.house.balance > 0 ? pmt(s.house.balance, q.house.rate, s.house.termLeft) : 0);
+  const consumption = s.years.at(-1)?.consumption ?? 0;
+  const reserve = Math.max(0, consumption + existing + payment) * RENTAL.reserveFraction;
+  const cashAfter = s.econ.cash - down;
+  const income = Math.max(0, s.econ.incomeReal - s.econ.annuity);
+  const why = s.death ? 'closed' : !data.hp ? 'nodata' : s.age < 18 || (term && s.age < PARAMS.creditMinAge.value) ? 'age'
+    : s.rental ? 'owned' : term && (s.credit.frozenUntil ?? 0) > year ? 'frozen'
+    : term && (!s.econ.employed || income <= 0) ? 'noincome' : cashAfter < 0 ? 'nodown'
+    : term && existing + payment > income * PARAMS.dsrProxy.value ? 'dsr' : cashAfter < reserve ? 'reserve' : undefined;
+  return { ok: !why, why, price, down, loan, rate, pmt: payment, cashAfter, reserve, gross, operatingCost,
+    cashflow: gross - operatingCost - payment, stressCashflow: -operatingCost - price * RENTAL.bigRepair - payment };
+}
+
 export interface DecisionQuote {
   house: { ok: boolean; why?: string; price: number; down: number; loan: number; rate: number; pmt: number; est: boolean; term: number;
     /** income needed for this payment under the debt-service limit, and cash needed for the down payment */
@@ -695,7 +793,7 @@ export function decisionQuote(data: DataBundle, s: LifeState, term: number = PAR
   const incomeY = s.econ.employed ? s.econ.incomeReal : 0;
   const frozen = s.credit.frozenUntil !== undefined && year < s.credit.frozenUntil;
   const existingService = (s.house && s.house.balance > 0 ? pmt(s.house.balance, lr.i + PARAMS.mortgageSpread.value, s.house.termLeft) : 0)
-    + s.loans.filter((l) => l.status === 'active').reduce((a, l) => a + l.pmt, 0);
+    + s.loans.filter((l) => l.status === 'active').reduce((a, l) => a + l.pmt, 0) + rentalPayment(s.rental);
   // house
   const { d } = incomeDist(c, Math.min(year, 2100));
   const price = PARAMS.priceToIncome.value * d.mean;

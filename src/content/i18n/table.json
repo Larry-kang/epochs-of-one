@@ -65,6 +65,258 @@
  "투자 결정을 계획에 맡기기",
  "Giao lại quyền quyết định đầu tư"
 ],
+"rentalTitle": [
+  "出租房",
+  "Rental property",
+  "賃貸物件",
+  "임대 주택",
+  "Nhà cho thuê"
+],
+"rentalIntro": [
+  "買一戶出租，不會改變你住在哪裡。你要自己決定何時買賣。",
+  "Buy one home to let without changing where you live. You decide when to buy or sell.",
+  "住まいとは別に、貸し出す物件を1戸購入できます。売買は自分で決めます。",
+  "사는 집과 별개로 임대 주택 한 채를 살 수 있습니다. 매수와 매도는 직접 결정합니다.",
+  "Bạn có thể mua một căn để cho thuê mà không đổi nơi ở. Bạn tự quyết định lúc mua và bán."
+],
+"rentalMethod": [
+  "付款方式",
+  "Payment method",
+  "支払い方法",
+  "결제 방법",
+  "Cách thanh toán"
+],
+"rentalCash": [
+  "全額現金",
+  "Pay in cash",
+  "現金一括",
+  "전액 현금",
+  "Trả toàn bộ bằng tiền mặt"
+],
+"rentalMortgage": [
+  "30 年固定利率房貸",
+  "30-year fixed-rate mortgage",
+  "30年固定金利ローン",
+  "30년 고정금리 주택담보대출",
+  "Vay 30 năm, lãi suất cố định"
+],
+"rentalPrice": [
+  "房價",
+  "Purchase price",
+  "購入価格",
+  "매입 가격",
+  "Giá mua"
+],
+"rentalLoanAmount": [
+  "貸款金額",
+  "Loan amount",
+  "借入額",
+  "대출 금액",
+  "Số tiền vay"
+],
+"rentalPayNow": [
+  "現在要付",
+  "Due now",
+  "今払う額",
+  "지금 낼 금액",
+  "Trả ngay"
+],
+"rentalCashAfter": [
+  "買完剩餘現金",
+  "Cash left after purchase",
+  "購入後の手元資金",
+  "매수 후 남는 현금",
+  "Tiền mặt còn lại sau khi mua"
+],
+"rentalReserve": [
+  "最低預備金",
+  "Minimum cash reserve",
+  "必要な予備資金",
+  "최소 예비자금",
+  "Quỹ dự phòng tối thiểu"
+],
+"rentalAnnual": [
+  "一般年度試算",
+  "Typical year estimate",
+  "通常年の試算",
+  "평년 추정",
+  "Ước tính năm bình thường"
+],
+"rentalGross": [
+  "預估實收租金",
+  "Estimated rent collected",
+  "想定受取家賃",
+  "예상 실수령 임대료",
+  "Tiền thuê ước tính thu được"
+],
+"rentalCosts": [
+  "例行持有成本",
+  "Routine costs",
+  "通常の維持費",
+  "일상 보유 비용",
+  "Chi phí duy trì định kỳ"
+],
+"rentalCashflow": [
+  "扣成本及房貸後",
+  "After costs and mortgage",
+  "維持費・返済後",
+  "비용과 대출상환 후",
+  "Sau chi phí và trả nợ"
+],
+"rentalStress": [
+  "空置加大修",
+  "Vacancy plus major repair",
+  "空室と大規模修繕",
+  "공실 및 대규모 수리",
+  "Nhà trống và sửa chữa lớn"
+],
+"rentalWhyReserve": [
+  "付完後的現金低於最低預備金。",
+  "This would leave less than the required cash reserve.",
+  "支払い後の手元資金が必要な予備資金を下回ります。",
+  "결제 후 남는 현금이 필요한 예비자금보다 적습니다.",
+  "Tiền mặt còn lại thấp hơn mức dự phòng bắt buộc."
+],
+"rentalWhyDown": [
+  "現金不足以支付這筆款項。",
+  "There is not enough cash for this payment.",
+  "この支払いに必要な現金が不足しています。",
+  "이 금액을 낼 현금이 부족합니다.",
+  "Không đủ tiền mặt để thanh toán khoản này."
+],
+"rentalWhyDsr": [
+  "現有債務與這筆房貸合計超過核貸上限。",
+  "Existing debt and this mortgage exceed the lending limit.",
+  "既存の返済と住宅ローンの合計が借入審査の上限を超えます。",
+  "기존 채무와 이번 대출 상환액이 대출 심사 한도를 넘습니다.",
+  "Nợ hiện có cộng với khoản vay này vượt giới hạn cho vay."
+],
+"rentalWhyClosed": [
+  "這段人生已結束，不能再交易。",
+  "This life has ended. You can no longer trade.",
+  "人生が終了したため、売買できません。",
+  "이 생애가 끝나 더 이상 거래할 수 없습니다.",
+  "Cuộc đời này đã kết thúc, không thể giao dịch nữa."
+],
+"rentalBuy": [
+  "買下出租房",
+  "Buy rental property",
+  "賃貸物件を買う",
+  "임대 주택 사기",
+  "Mua nhà cho thuê"
+],
+"rentalSell": [
+  "出售出租房",
+  "Sell rental property",
+  "賃貸物件を売る",
+  "임대 주택 팔기",
+  "Bán nhà cho thuê"
+],
+"rentalBuyReview": [
+  "確認買入",
+  "Review purchase",
+  "購入内容の確認",
+  "매수 내용 확인",
+  "Kiểm tra giao dịch mua"
+],
+"rentalSellReview": [
+  "確認出售",
+  "Review sale",
+  "売却内容の確認",
+  "매도 내용 확인",
+  "Kiểm tra giao dịch bán"
+],
+"rentalBuyNow": [
+  "確認買入出租房",
+  "Confirm purchase",
+  "購入を確定する",
+  "매수 확정",
+  "Xác nhận mua"
+],
+"rentalSellNow": [
+  "確認出售出租房",
+  "Confirm sale",
+  "売却を確定する",
+  "매도 확정",
+  "Xác nhận bán"
+],
+"rentalReviewBuy": [
+  "扣除這筆款項後，仍要自己負擔空置、維修和房貸（若有）。",
+  "After this payment, you still cover vacancy, repairs and any mortgage.",
+  "支払い後も、空室・修繕・ローンの費用は自分で負担します。",
+  "구입 후에도 공실, 수리 및 대출 비용은 본인이 부담합니다.",
+  "Sau khi thanh toán, bạn vẫn chịu chi phí nhà trống, sửa chữa và khoản vay nếu có."
+],
+"rentalReviewSell": [
+  "賣價扣除交易費用與房貸後結算；若有差額不足，會成為債務。",
+  "Sale proceeds are reduced by fees and the mortgage. Any shortfall becomes debt.",
+  "売却代金から手数料とローン残高を引き、不足分は債務になります。",
+  "판매 대금에서 거래비와 대출 잔액을 빼며, 부족분은 부채로 남습니다.",
+  "Giá bán trừ phí giao dịch và dư nợ vay; nếu còn thiếu, phần đó sẽ thành khoản nợ."
+],
+"rentalEquity": [
+  "出租房淨值",
+  "Rental equity",
+  "賃貸物件の純資産",
+  "임대 주택 순자산",
+  "Giá trị ròng nhà cho thuê"
+],
+"rentalLastYear": [
+  "最近一年現金流",
+  "Last year's cash flow",
+  "直近1年のキャッシュフロー",
+  "최근 1년 현금 흐름",
+  "Dòng tiền năm gần nhất"
+],
+"rentalMonths": [
+  "最近出租月數",
+  "Months let last year",
+  "直近1年の入居月数",
+  "최근 1년 임대 개월",
+  "Số tháng cho thuê năm gần nhất"
+],
+"rentalRepairs": [
+  "最近大修支出",
+  "Last year's major repairs",
+  "直近1年の大規模修繕費",
+  "최근 1년 대규모 수리비",
+  "Chi phí sửa chữa lớn năm gần nhất"
+],
+"rentalPending": [
+  "還沒經過年度結算。",
+  "The first annual settlement is still pending.",
+  "初回の年次精算前です。",
+  "아직 첫 연간 정산 전입니다.",
+  "Chưa tới kỳ quyết toán năm đầu tiên."
+],
+"rentalDelinquent": [
+  "上一年房貸未繳足。連續兩年不足會被迫出售。",
+  "Last year's mortgage was not paid in full. A second consecutive shortfall forces a sale.",
+  "昨年の返済が不足しています。2年続くと強制売却されます。",
+  "작년 대출 상환액이 부족했습니다. 2년 연속 부족하면 강제 매각됩니다.",
+  "Năm qua chưa trả đủ khoản vay. Thiếu hai năm liên tiếp sẽ buộc phải bán."
+],
+"rentalSaleNet": [
+  "賣出淨額",
+  "Net sale proceeds",
+  "売却純額",
+  "순매각대금",
+  "Tiền bán ròng"
+],
+"rentalFixedRate": [
+  "固定年利率",
+  "Fixed annual rate",
+  "固定年利",
+  "고정 연이율",
+  "Lãi suất cố định hằng năm"
+],
+"rentalAssumptions": [
+  "遊戲試算：一般年以出租 11 個月估算；壓力年以全年空置、一次大修估算。不是實際市場報價。",
+  "Game estimates: 11 months let in a typical year; a full vacancy year plus one major repair in the stress case. Not market quotes.",
+  "ゲーム内の試算です。通常年は入居11か月、厳しい年は1年間の空室と大規模修繕を想定します。実際の相場ではありません。",
+  "게임 추정치입니다. 평년에는 11개월 임대, 위기에는 1년 공실과 큰 수리를 가정합니다. 실제 시세가 아닙니다.",
+  "Ước tính trong trò chơi: năm thường cho thuê 11 tháng; năm xấu bỏ trống cả năm và sửa chữa lớn. Không phải báo giá thị trường."
+],
 "autoLifeClose": [
  "完成",
  "Done",
@@ -5687,6 +5939,34 @@ null
  "新しい仕事を引き受けた（推定給与変化：{pct}%）。",
  "새 일자리를 수락했다 (예상 급여 변화: {pct}%).",
  null
+],
+"rentalBought": [
+  "你買下了一間出租房，當下支出為 {amount}。",
+  "You bought a rental property and paid {amount} up front.",
+  "賃貸物件を購入し、{amount} を支払った。",
+  "임대 주택을 매수하고 {amount}을 지불했다.",
+  "Bạn mua một căn nhà cho thuê và trả trước {amount}."
+],
+"rentalSold": [
+  "你賣掉了出租房，扣除費用與貸款後淨額為 {amount}。",
+  "You sold the rental property. Net proceeds after fees and mortgage: {amount}.",
+  "賃貸物件を売却した。手数料とローン控除後の純額は {amount}。",
+  "임대 주택을 팔았다. 비용과 대출을 뺀 순매각대금은 {amount}이다.",
+  "Bạn bán nhà cho thuê. Tiền ròng sau phí và khoản vay: {amount}."
+],
+"rentalPaymentMissed": [
+  "出租房一年的房貸未繳足。",
+  "You did not pay a full year of mortgage payments on the rental property.",
+  "賃貸物件の年間返済が不足した。",
+  "임대 주택의 연간 대출 상환금을 모두 내지 못했다.",
+  "Bạn chưa trả đủ khoản vay năm nay cho nhà cho thuê."
+],
+"rentalForeclosure": [
+  "出租房因連續未繳足房貸而被迫出售，賣出淨額為 {amount}。",
+  "Repeated missed payments forced the sale of the rental property. Net proceeds: {amount}.",
+  "返済不足が続き、賃貸物件が強制売却された。売却純額は {amount}。",
+  "상환 부족이 이어져 임대 주택을 강제 매각했다. 순매각대금은 {amount}이다.",
+  "Bạn buộc phải bán nhà cho thuê do liên tiếp trả thiếu khoản vay. Tiền bán ròng: {amount}."
 ],
 "autoJobDeclined": [
  "角色沒接下這個工作機會。",

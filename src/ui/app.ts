@@ -7,7 +7,7 @@ import { wppAt } from '../engine/life/fertility.ts';
 import { t, tMaybe, compact, locale, LANGS, LANG_NAMES, getLang, setLang, type Lang, eventText, esc, contentLangAttr, contentTranslated, countryName, money, moneyUsd, setMoneyCountry, pctText } from './i18n.ts';
 import { lifeMapTitle } from './lifemap-title.ts';
 import { lineChart } from './charts.ts';
-import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, tableFor, pendingOffers, MORTGAGE_TERMS, type LifeConfig } from '../engine/life/sim.ts';
+import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, type LifeConfig } from '../engine/life/sim.ts';
 import { migrateSaveCfg, migrateSaveCfgL2, occById, occName, iloCell } from '../engine/life/occupation.ts';
 import { instName, instAt, labourNote, INST } from '../engine/life/institutions.ts';
 import { ending } from '../engine/life/ending.ts';
@@ -18,6 +18,7 @@ import type { Action, LifeState } from '../engine/life/state.ts';
 import { available, INVEST_ASSETS, type InvestAsset } from '../engine/finance/access.ts';
 import { LAST_DATA_YEAR, type PriceAsset } from '../engine/finance/returns.ts';
 import { investedValue } from '../engine/finance/portfolio.ts';
+import { rentalSale } from '../engine/finance/rental.ts';
 import { lifeExpectancy } from '../engine/demography/lifeTable.ts';
 import { contentEvents } from '../engine/content/registry.ts';
 import { ITEMS, itemById, itemState, lifestyleAt, LIFESTYLE, ROUTINES, spendOpen, situationSort, sellState, owned, heavyDebt, parentOld, autoHabits, bondOf, showInvestPrompt, type Item } from '../engine/life/spend.ts';
@@ -519,7 +520,7 @@ function lifeView(): void {
       <div id="stats" class="stats"></div>
       <details class="explain"><summary>${esc(t('statsExplain'))}</summary><p class="small">${esc(t('statsExplainBody'))}</p></details>
       <p class="status-line"><span id="status" class="pill-s"></span> <span class="muted small" id="where"></span> <span class="sr-only" id="who"></span></p>
-      <div class="money"><div><span class="muted">${esc(t('cash'))}</span><strong id="cash"></strong></div><div><span class="muted">${esc(t('liquid'))}</span><strong id="liq"></strong></div><div><span class="muted">${esc(t('invested'))}</span><strong id="inv"></strong></div><div><span class="muted">${esc(t('houseEq'))}</span><strong id="heq"></strong></div><div><span class="muted">${esc(t('debt'))}</span><strong id="debt"></strong></div><div><span class="muted">${esc(t('income'))}</span><strong id="inc"></strong></div></div>
+      <div class="money"><div><span class="muted">${esc(t('cash'))}</span><strong id="cash"></strong></div><div><span class="muted">${esc(t('liquid'))}</span><strong id="liq"></strong></div><div><span class="muted">${esc(t('invested'))}</span><strong id="inv"></strong></div><div><span class="muted">${esc(t('houseEq'))}</span><strong id="heq"></strong></div><div id="rental-summary" hidden><span class="muted">${esc(t('rentalEquity'))}</span><strong id="rental-summary-equity"></strong></div><div><span class="muted">${esc(t('debt'))}</span><strong id="debt"></strong></div><div><span class="muted">${esc(t('income'))}</span><strong id="inc"></strong></div></div>
     </section>
   </aside>
   <main class="col-mid">
@@ -795,10 +796,13 @@ function renderLife(full: boolean): void {
   const inv = investedValue(s.portfolio);
   const heq = s.house ? s.house.value - s.house.balance : 0;
   const debt = s.loans.filter((l) => l.status === 'active').reduce((a, l) => a + l.balance, 0) + s.credit.unsecuredDebt;
-  const nwNow = s.econ.cash + inv + heq - debt;
+  const req = s.rental ? s.rental.value - s.rental.balance : 0;
+  const nwNow = s.econ.cash + inv + heq + req - debt;
   const estBadge = last && last.est.length && Math.round(nwNow) !== 0 ? ` <span class="badge" title="${esc(last.est.join(', '))}">${esc(t('est'))}</span>` : '';
   q('cash').innerHTML = esc(money(nwNow)) + estBadge;
   q('heq').textContent = money(heq);
+  q('rental-summary').hidden = !s.rental;
+  q('rental-summary-equity').textContent = money(req);
   q('debt').textContent = money(debt);
   q('liq').textContent = money(s.econ.cash);
   q('inv').textContent = money(inv);
@@ -807,7 +811,7 @@ function renderLife(full: boolean): void {
 }
 
 const BIG = new Set(['first_paycheck', 'graduated', 'retire', 'promotion', 'ch_marry_marry', 'ch_child_have', 'wedding', 'windfall']);
-const kindOf = (id: string) => (id.startsWith('ch_') ? 'decision' : TRAGIC_EVENTS.has(id) || /illness|loss|default|foreclos|margin/.test(id) ? 'bad' : BIG.has(id) ? 'big' : id.startsWith('fl_') ? 'note' : 'good');
+const kindOf = (id: string) => (id.startsWith('ch_') ? 'decision' : TRAGIC_EVENTS.has(id) || /illness|loss|default|foreclos|margin|rentalPaymentMissed/i.test(id) ? 'bad' : BIG.has(id) ? 'big' : id.startsWith('fl_') ? 'note' : 'good');
 function evLine(e: { id: string; vars?: Record<string, unknown> }): string {
   const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occInSentence(occN(v), e.id === 'oc_biz_start' ? 'kind' : 'inline') : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
   return eventText(e.id, vars as Record<string, string | number>);
@@ -897,7 +901,7 @@ function renderSpendCard(): void {
 function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
   const r = run!; const wasRunning = !r.paused; r.paused = true; syncPause();
   const dlg = document.createElement('dialog'); dlg.className = 'sheet spend'; dlg.id = 'spend-sheet';
-  let tab = tab0; let more = false;
+  let tab = tab0; let more = false; let handoff = false;
   const chips = (it: Item) => [...(Object.entries(it.fx) as [string, number][]).map(([k, v]) => `<span class="chip ${v > 0 ? 'up' : 'down'}">${esc(t(k as 'health'))}${v > 0 ? '↑' : '↓'}${Math.abs(v)}</span>`),
     ...(it.bond ? [`<span class="chip up">${esc(t('bond'))}↑</span>`] : [])].join('');
   const row = (key: string) => {
@@ -927,7 +931,7 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
       ? `<div class="spend-invest card-lite"><div><b>${esc(t('spendInvestRow'))}</b><p class="muted small">${esc(t('spendInvestHint'))}</p></div><button class="small primary" data-fin="invest" id="spend-invest">${esc(t('investBtn'))}</button></div>` : '';
     const body = tab === 'spend' ? `${hint ? `<p class="spend-hint small">${esc(hint)}</p>` : ''}${invRow}<h3>${esc(t('spendNow'))}</h3><ul class="items" id="spend-list">${[...shown, ...houseRow].map(row).join('')}</ul>
         <details${more ? ' open' : ''} id="spend-more"><summary>${esc(t('spendMore', { n: sorted.length - shown.length + rest.length }))}</summary><ul class="items">${[...sorted.slice(8), ...rest].map(row).join('')}</ul></details>`
-      : tab === 'fin' ? `<div class="fin-btns sheet-fin"><button class="ghost" data-fin="invest">${esc(t('investBtn'))}</button><button class="ghost" data-fin="house">${esc(t('houseBtn'))}</button><button class="ghost" data-fin="loan">${esc(t('loanBtn'))}</button><button class="ghost" data-fin="annuity">${esc(t('annuityBtn'))}</button></div>`
+      : tab === 'fin' ? `<div class="fin-btns sheet-fin"><button class="ghost" data-fin="invest">${esc(t('investBtn'))}</button><button class="ghost" data-fin="house">${esc(t('houseBtn'))}</button><button class="ghost" data-fin="rentals">${esc(t('rentalTitle'))}</button><button class="ghost" data-fin="loan">${esc(t('loanBtn'))}</button><button class="ghost" data-fin="annuity">${esc(t('annuityBtn'))}</button></div>`
       : `<div class="lifestyle">${LIFESTYLE.map((l) => seg(l.key, l.opts)).join('')}
         <p class="small">${esc(t('lsRoutines'))}</p>${auto ? `<p class="muted small" id="auto-habits">${esc(t('spendAutoOn'))}</p>` : ''}
         <div class="routines">${ROUTINES.map((id) => `<label><input type="checkbox" data-rt="${id}" ${(auto ? habits.includes(id) : ls['rt:' + id] === 'on') ? 'checked' : ''}${auto ? ' disabled' : ''}> ${esc(t(('it_' + id) as 'it_gym'))}</label>`).join('')}</div>
@@ -942,13 +946,16 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
     dlg.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((b) => b.addEventListener('click', () => { decide({ t: 'sell', age: r.s.age, id: b.dataset.sell! }); toast(t('spendSold', { name: t(('it_' + b.dataset.sell) as 'it_gym') })); draw(); }));
     dlg.querySelector('[data-house]')?.addEventListener('click', () => { dlg.close(); housePanel(); });
     const fin: Record<string, () => void> = { invest: () => investPanel(), house: () => housePanel(), loan: () => loanPanel(false), annuity: () => annuityPanel() };
-    dlg.querySelectorAll<HTMLButtonElement>('[data-fin]').forEach((b) => b.addEventListener('click', () => { dlg.close(); fin[b.dataset.fin!]!(); }));
+    dlg.querySelectorAll<HTMLButtonElement>('[data-fin]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.fin === 'rentals') { handoff = true; dlg.close(); rentalSheet(r, wasRunning); }
+      else { dlg.close(); fin[b.dataset.fin!]!(); }
+    }));
     dlg.querySelectorAll<HTMLButtonElement>('[data-ls]').forEach((b) => b.addEventListener('click', () => { decide({ t: 'life', age: r.s.age, key: b.dataset.ls!, value: b.dataset.v! }); draw(); }));
     dlg.querySelectorAll<HTMLInputElement>('[data-rt]').forEach((c) => c.addEventListener('change', () => { decide({ t: 'life', age: r.s.age, key: 'rt:' + c.dataset.rt!, value: c.checked ? 'on' : 'off' }); }));
     dlg.querySelector('#spend-close')!.addEventListener('click', () => dlg.close());
   };
   draw();
-  dlg.addEventListener('close', () => { dlg.remove(); if (wasRunning && run) { run.paused = false; syncPause(); } });
+  dlg.addEventListener('close', () => { dlg.remove(); if (!handoff && wasRunning && run === r) { r.paused = false; syncPause(); } });
   root.appendChild(dlg); dlg.showModal();
 }
 // ---------- batch 2 P12 same-second companions (computed once per life, read live by calendar year)
@@ -1249,6 +1256,81 @@ function housePanel(): void {
   });
   bind();
 }
+/** One manual rental, kept separate from the player's own home and annual policy. */
+function rentalSheet(r: Run, wasRunning: boolean): void {
+  const d = document.createElement('dialog');
+  d.id = 'rental-sheet'; d.className = 'sheet rental';
+  d.setAttribute('aria-labelledby', 'rental-title');
+  let term: 0 | 30 = 30;
+  let review: 'buy' | 'sell' | null = null;
+  const facts = (entries: [Parameters<typeof t>[0], string, string?][]) => `<dl class="rental-facts">${entries
+    .map(([key, value, id]) => `<dt>${esc(t(key))}</dt><dd${id ? ' id="' + id + '"' : ''}>${esc(value)}</dd>`).join('')}</dl>`;
+  const draw = (focus?: string) => {
+    const s = r.s; const owned = s.rental; const quote = rentalQuote(bundle(), s, term);
+    const sale = owned ? rentalSale(owned) : 0;
+    const reason = quote.why && (quote.why === 'reserve' ? t('rentalWhyReserve')
+      : quote.why === 'closed' ? t('rentalWhyClosed') : quote.why === 'nodown' ? t('rentalWhyDown')
+        : quote.why === 'dsr' ? t('rentalWhyDsr') : whyText(quote.why));
+    const acquisition = facts([
+      ['rentalPrice', money(quote.price)], ['rentalPayNow', money(quote.down)], ['rentalLoanAmount', money(quote.loan)],
+      ['rentalCashAfter', money(quote.cashAfter)], ['rentalReserve', money(quote.reserve)],
+    ]);
+    const ownerLedger = owned ? facts([
+      ['houseValue', money(owned.value)], ['mortgageLeft', money(owned.balance)],
+      ['rentalEquity', money(owned.value - owned.balance), 'rental-equity'], ['rentalSaleNet', money(sale)],
+      ...(owned.balance > 0 ? [['rentalFixedRate', pctR(owned.rate)] as [Parameters<typeof t>[0], string]] : []),
+      ...(owned.lastCashflow !== undefined ? [
+        ['rentalLastYear', money(owned.lastCashflow)], ['rentalMonths', String(owned.lastOccupiedMonths ?? 0)], ['rentalRepairs', money(owned.lastRepair ?? 0)],
+      ] as [Parameters<typeof t>[0], string][] : []),
+    ]) : '';
+    const reviewCopy = review === 'sell' ? 'rentalReviewSell' : 'rentalReviewBuy';
+    const canQuote = !owned && quote.why !== 'nodata' && quote.why !== 'closed';
+    d.innerHTML = `<h2 class="serif" id="rental-title" tabindex="-1">${esc(t('rentalTitle'))}</h2>${
+      review ? `<section class="rental-review"><h3 tabindex="-1" id="rental-review-title">${esc(t(review === 'buy' ? 'rentalBuyReview' : 'rentalSellReview'))}</h3>
+        ${review === 'buy' ? facts([['rentalMethod', t(term ? 'rentalMortgage' : 'rentalCash')], ['rentalPayNow', money(quote.down)], ['rentalCashAfter', money(quote.cashAfter)]]) : facts([['rentalSaleNet', money(sale)]])}
+        <p>${esc(t(reviewCopy))}</p></section><div class="row"><button id="rental-back">${esc(t('cancel'))}</button><button class="primary" id="rental-confirm">${esc(t(review === 'buy' ? 'rentalBuyNow' : 'rentalSellNow'))}</button></div>`
+      : owned ? `<p class="muted">${esc(t('rentalIntro'))} ${esc(nameOf(owned.country))}</p>${ownerLedger}
+        ${owned.lastCashflow === undefined ? `<p class="muted">${esc(t('rentalPending'))}</p>` : ''}${owned.missed ? `<p class="warn">${esc(t('rentalDelinquent'))}</p>` : ''}
+        <div class="row"><button id="rental-close">${esc(t('close'))}</button><button id="rental-sell" class="primary">${esc(t('rentalSell'))}</button></div>` :
+        `<p class="muted">${esc(t('rentalIntro'))}</p>
+        ${canQuote ? `<label class="rental-method" for="rental-term"><span>${esc(t('rentalMethod'))}</span>
+          <select id="rental-term"><option value="0"${term === 0 ? ' selected' : ''}>${esc(t('rentalCash'))}</option><option value="30"${term === 30 ? ' selected' : ''}>${esc(t('rentalMortgage'))}</option></select></label>
+        ${acquisition}<section class="rental-ledger"><h3>${esc(t('rentalAnnual'))}</h3>${facts([
+          ['rentalGross', money(quote.gross)], ['rentalCosts', money(quote.operatingCost)],
+          ['yearPay', money(quote.pmt)], ...(term ? [['rentalFixedRate', pctR(quote.rate)] as [Parameters<typeof t>[0], string]] : []),
+          ['rentalCashflow', money(quote.cashflow)], ['rentalStress', money(quote.stressCashflow)],
+        ])}<p class="muted small">${esc(t('rentalAssumptions'))}</p></section>` : ''}
+        ${reason ? `<p class="warn" id="rental-why" role="status">${esc(reason)}</p>` : ''}
+        <div class="row"><button id="rental-close">${esc(t('close'))}</button><button class="primary" id="rental-buy"${quote.ok ? '' : ' disabled aria-describedby="rental-why"'}>${esc(t('rentalBuy'))}</button></div>`}`;
+    d.querySelector<HTMLSelectElement>('#rental-term')?.addEventListener('change', (e) => {
+      term = (e.currentTarget as HTMLSelectElement).value === '0' ? 0 : 30; draw('#rental-term');
+    });
+    d.querySelector('#rental-close')?.addEventListener('click', () => d.close());
+    d.querySelector('#rental-buy')?.addEventListener('click', () => { review = 'buy'; draw('#rental-review-title'); });
+    d.querySelector('#rental-sell')?.addEventListener('click', () => { review = 'sell'; draw('#rental-review-title'); });
+    d.querySelector('#rental-back')?.addEventListener('click', () => {
+      const cancel = review === 'buy' ? '#rental-buy' : '#rental-sell'; review = null; draw(cancel);
+    });
+    d.querySelector('#rental-confirm')?.addEventListener('click', () => {
+      const choice = review; review = null;
+      if (run !== r) { d.close(); return; }
+      if (choice === 'buy' && rentalQuote(bundle(), r.s, term).ok) decide({ t: 'buyRental', age: r.s.age, term });
+      else if (choice === 'sell' && r.s.rental) decide({ t: 'sellRental', age: r.s.age });
+      draw('#rental-title');
+    });
+    if (focus) d.querySelector<HTMLElement>(focus)?.focus();
+  };
+  d.addEventListener('cancel', (e) => {
+    if (!review) return;
+    e.preventDefault(); d.querySelector<HTMLButtonElement>('#rental-back')?.click();
+  });
+  d.addEventListener('close', () => {
+    d.remove();
+    if (run === r) { r.paused = !wasRunning; r.last = performance.now(); syncPause(); root.querySelector<HTMLElement>('#spend')?.focus(); }
+  });
+  draw(); root.appendChild(d); d.showModal(); d.querySelector<HTMLElement>('#rental-title')?.focus();
+}
+
 let houseTerm = 30;
 function loanPanel(bridge: boolean): void {
   const s = run!.s; const q = decisionQuote(bundle(), s).loan;
