@@ -22,7 +22,7 @@ import { rentalSale } from '../engine/finance/rental.ts';
 import { lifeExpectancy } from '../engine/demography/lifeTable.ts';
 import { contentEvents } from '../engine/content/registry.ts';
 import { autoProfile, decideAutoJobOffer } from '../engine/life/autoPlan.ts';
-import { ITEMS, itemById, itemState, lifestyleAt, LIFESTYLE, ROUTINES, spendOpen, situationSort, sellState, owned, heavyDebt, parentOld, autoHabits, bondOf, showInvestPrompt, type Item } from '../engine/life/spend.ts';
+import { ITEMS, itemById, itemState, budget, lifestyleAt, LIFESTYLE, ROUTINES, spendOpen, situationSort, sellState, owned, heavyDebt, parentOld, autoHabits, bondOf, showInvestPrompt, type Item } from '../engine/life/spend.ts';
 import { sameSecondConfigs, sameSecond, statusAt } from '../engine/life/sameSecond.ts';
 import { startMusic, stopMusic, musicOn } from './music.ts';
 import { focusStage, chipsFor, activeAlloc, mapToStage, focusEffects, autoAlloc, single, migrateSaveCfgHR, type Stage } from '../engine/life/focus.ts';
@@ -40,6 +40,7 @@ import { jobAutoShown } from './logic/auto-job.ts';
 import { SPEEDS, SKIP_SPEED, speedForKey, autoCountdownSec, TRAGIC_EVENTS, logMore, DEFAULT_PACE_MIN, bornBy, revealStepMs, type Speed } from './logic/play.ts';
 import { portraitSvg } from './logic/portrait.ts';
 import { factFor } from './logic/facts.ts';
+import { investGap, houseGap, loanGap, annuityGap, spendGap, type Gap } from './logic/fin-gap.ts';
 import { drawShareCard, type ShareCard } from './share.ts';
 import { playEnding, type EndingIn } from './ending.ts';
 import { seeOff, hobbies, visited, memorable, type Mourner } from './logic/epilogue.ts';
@@ -1014,7 +1015,7 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
     const tag = `<span class="cat cat-${it.cat}">${esc(t(('cat_' + it.cat) as 'cat_fun'))}</span>`;
     const btn = it.id === 'house' ? `<button class="small primary" data-house>${esc(t('spendHouseGo'))}</button>`
       : st.ok ? `<button class="small primary" data-buy="${it.id}">${esc(t('spendBuy'))}</button>`
-      : `<small class="muted">${esc(st.why === 'cash' && it.minCash > 1 ? t('spendNeedCash', { x: it.minCash }) : t(('why_' + st.why) as 'why_age'))}</small>`;
+      : `<small class="muted">${esc(gapText('spend', spendGap(st, it, budget(bundle(), s), s.age), s.born.iso))}</small>`;
     return `<li class="item${st.ok || it.id === 'house' ? '' : ' off'}"><div><b>${esc(t(('it_' + it.id) as 'it_gym'))}</b> ${tag}${owned(s, it.id) ? ` <small class="muted">· ${esc(t('spendOwned'))}</small>` : ''}<div class="chips">${chips(it)}</div></div>
       <div class="buy"><span class="mono">${st.price > 0 ? esc(money(st.price)) : esc(t('spendFree'))}</span>${btn}</div></li>`;
   };
@@ -1039,7 +1040,7 @@ function spendSheet(tab0: 'spend' | 'fin' | 'habits' = 'spend'): void {
         <div class="routines">${ROUTINES.map((id) => `<label><input type="checkbox" data-rt="${id}" ${(auto ? habits.includes(id) : ls['rt:' + id] === 'on') ? 'checked' : ''}${auto ? ' disabled' : ''}> ${esc(t(('it_' + id) as 'it_gym'))}</label>`).join('')}</div>
         <p class="muted small">${esc(t('lsNote'))}</p></div>`;
     dlg.innerHTML = `<header class="sheet-head"><h2 class="serif">${esc(t(open ? 'spendInvTitle' : 'spendTitle'))}</h2><span class="muted small">${esc(t('spendPaused'))}</span></header>
-      <p class="spend-sum"><span>${esc(t('spendSavings'))} <b class="mono">${esc(money(s.econ.cash))}</b></span><span>${esc(t('spendIncome'))} <b class="mono">${esc(money(s.econ.incomeReal))}</b></span>${open ? `<span>${esc(t('bond'))} <b class="mono">${bondOf(s)}</b></span>` : ''}</p>
+      <p class="spend-sum"><span>${esc(t('liquid'))} <b class="mono">${esc(money(s.econ.cash))}</b></span><span>${esc(t('spendIncome'))} <b class="mono">${esc(money(s.econ.incomeReal))}</b></span>${open ? `<span>${esc(t('bond'))} <b class="mono">${bondOf(s)}</b></span>` : ''}</p>
       ${tabs}${body}
       <div class="row"><button class="primary" id="spend-close">${esc(t('close'))}</button></div>`;
     dlg.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; draw(); }));
@@ -1165,11 +1166,26 @@ function renderMap(): void {
 
 // ---------- decision modal (P4, P16)
 // The choice card is non-modal: pointer users can still use the existing time controls.
+function scrollStatusForSheet(box: HTMLElement): void {
+  if (box.classList.contains('min') || !window.matchMedia('(max-width: 700px)').matches) return;
+  const tb = root.querySelector<HTMLElement>('.topbar');
+  const st = root.querySelector<HTMLElement>('.status');
+  if (!tb || !st) return;
+  const tbRect = tb.getBoundingClientRect();
+  const stRect = st.getBoundingClientRect();
+  const topbarH = Math.ceil(tbRect.height);
+  if (topbarH > 0) document.documentElement.style.setProperty('--topbar-h', `${topbarH}px`);
+  const targetY = Math.max(0, window.scrollY + stRect.top - tbRect.bottom - 8);
+  window.scrollTo({ top: targetY, behavior: 'auto' });
+}
 function activateChoice(box: HTMLElement): void {
   const title = box.querySelector<HTMLElement>('h2[id]');
   if (!title) return;
   box.setAttribute('aria-labelledby', title.id);
-  if (!box.classList.contains('min')) title.focus();
+  if (!box.classList.contains('min')) {
+    title.focus({ preventScroll: true });
+    scrollStatusForSheet(box);
+  }
 }
 function keepChoiceFocus(e: KeyboardEvent, box: HTMLElement): void {
   const stops = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter((node) => node.getClientRects().length);
@@ -1275,7 +1291,7 @@ function investPanel(): void {
     const v = Math.round((tgt[a] ?? 0) * 100);
     return `<div class="alloc-row"><label for="w-${a}">${esc(t(ASSET_LABEL[a]))}${est ? ` <span class="badge${modelled ? ' eq-model' : ''}"${modelled ? ` title="${esc(t('eqModel'))}" tabindex="0"` : ''}>${esc(t('est'))}</span>` : ''}</label>
       <input type="number" id="w-${a}" data-a="${a}" min="0" max="100" step="5" value="${v}" ${av.ok ? '' : 'disabled'} inputmode="numeric"> %
-      ${av.ok ? '' : `<small class="why">${esc(t(('why_' + av.why) as 'why_age'))}</small>`}
+      ${av.ok ? '' : `<small class="why fin-why" role="status">${esc(gapText('invest', investGap(av, s.age, s), s.born.iso))}</small>`}
       ${a === 'eqHome' && proxy && av.ok ? `<small class="why">${esc(t('proxyWorld'))}</small>` : ''}
       ${a === 'btc' && av.ok && calYear > LAST_DATA_YEAR && BTC_FUTURE_DAMPENED ? `<small class="why" id="btc-future">${esc(t('btcFuture'))}</small>` : ''}</div>`;
   }).join('');
@@ -1322,6 +1338,27 @@ function openPanel(html: string, onOk: ((panel: HTMLElement) => boolean | void) 
 }
 const pctR = (x: number) => `${(x * 100).toFixed(1)}%`;
 const whyText = (k?: string) => (k ? t(('w5_' + k) as 'w5_age') : '');
+function gapText(panel: 'invest' | 'house' | 'loan' | 'annuity' | 'spend', g: Gap, iso: string): string {
+  switch (g.kind) {
+    case 'ok': return '';
+    case 'age': {
+      const key = panel === 'invest' ? 'finAgeInvest'
+        : panel === 'house' ? 'finAgeHouse'
+        : panel === 'loan' ? 'finAgeLoan'
+        : panel === 'annuity' ? 'finAgeAnnuity'
+        : null;
+      return key ? t(key, { n: g.minAge, k: g.yearsLeft }) : t('why_age');
+    }
+    case 'noincome': return t(panel === 'house' ? 'finNoincomeHouse' : 'finNoincomeLoan');
+    case 'cash': return t(panel === 'house' ? 'finDownShort' : 'finSpendShort', { amount: money(g.shortfall, iso) });
+    case 'income': return t('finIncomeShort', { amount: money(g.shortfall, iso) });
+    case 'frozen': return t('finFrozenUntil', { year: g.untilYear });
+    case 'cooldown': return t('finCooldownUntil', { year: g.untilYear });
+    case 'other': return panel === 'invest' || panel === 'spend'
+      ? t(('why_' + g.why) as 'why_age')
+      : whyText(g.why);
+  }
+}
 function housePanel(): void {
   const s = run!.s;
   if (s.house) {
@@ -1344,9 +1381,9 @@ function housePanel(): void {
     <dt>${esc(t('yearPay'))}</dt><dd id="h-pmt">${esc(money(q2.pmt))}</dd>
     <dt>${esc(t('needIncome'))}</dt><dd id="h-need-inc">${esc(money(q2.needIncome))} <small class="muted">${esc(t('needIncomeNote'))}</small></dd>
     <dt>${esc(t('yourIncome'))}</dt><dd>${esc(money(s.econ.employed ? s.econ.incomeReal : 0))}</dd>
-    <dt>${esc(t('needDown'))}</dt><dd id="h-need-down">${esc(money(q2.needDown))}（${esc(t('cash'))} ${esc(money(s.econ.cash))}）</dd></dl>
+    <dt>${esc(t('needDown'))}</dt><dd id="h-need-down">${esc(money(q2.needDown))}（${esc(t('liquid'))} ${esc(money(s.econ.cash))}）</dd></dl>
     <p class="muted">${esc(t('houseHelp'))}</p>
-    ${q2.ok ? '' : `<p class="warn" id="h-why">${esc(whyText(q2.why))}</p>`}`;
+    ${q2.ok ? '' : `<p class="warn fin-why" id="h-why" role="status">${esc(gapText('house', houseGap(q2, s), s.born.iso))}</p>`}`;
   };
   const q0 = decisionQuote(bundle(), s, term).house;
   openPanel(`<h2 tabindex="-1">${esc(t('houseTitle'))}</h2><div id="h-body">${render()}</div>`, () => {
@@ -1447,13 +1484,13 @@ function loanPanel(bridge: boolean): void {
   const def = bridge ? Math.min(max, Math.ceil(q.bridgeNeed * rate)) : Math.floor(max / 2);
   openPanel(`<h2 tabindex="-1">${esc(t(bridge ? 'bridgeTitle' : 'loanTitle'))}</h2>
     ${bridge ? `<p class="prompt" id="bridge-msg">${esc(t('bridgeMsg', { amount: money(q.bridgeNeed, iso) }))}</p>` : ''}
-    <dl class="facts"><dt>${esc(t('loanMax'))}</dt><dd id="l-max">${esc(limit)}${q.src === 'proxy' ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
+    <dl class="facts"><dt>${esc(t('loanMax'))}</dt><dd id="l-max">${ok ? esc(limit) : '—'}${ok && q.src === 'proxy' ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
     <dt>${esc(t('floatRate'))}</dt><dd>${pctR(q.rate)} <span class="badge" title="${esc(t('rateTitle'))}">${esc(t('est'))}</span></dd>
     ${q.noteKey && q.noteKey !== 'none' ? `<dt>${esc(t('ruleNote'))}</dt><dd><small id="l-rule">${esc(t(('rn_' + q.noteKey) as 'rn_tw'))}</small></dd>` : ''}</dl>
-    ${ok ? `<label class="inline">${esc(t('loanAmt'))} <input type="number" id="l-amt" min="1" max="${max}" value="${Math.max(1, def)}" inputmode="numeric"> <span class="mono small">${esc(sym)}</span></label>
+    ${ok ? `<label class="inline">${esc(t('loanAmt'))}${esc(t('finInputUnit', { sym }))} <input type="number" id="l-amt" min="1" max="${max}" value="${Math.max(1, def)}" inputmode="numeric"></label>
     <label class="inline">${esc(t('loanTerm'))} <input type="number" id="l-term" min="1" max="7" value="${bridge ? 3 : PARAMS.creditTerm.value}" inputmode="numeric"></label>
     ${bridge ? '' : `<fieldset><legend>${esc(t('loanUse'))}</legend><label><input type="radio" name="l-use" value="cash" checked> ${esc(t('useCash'))}</label><label><input type="radio" name="l-use" value="invest"> ${esc(t('useInvest'))}</label></fieldset>`}
-    <p class="warn small">${esc(t('loanRisk'))}</p>` : `<p class="warn" id="l-why">${esc(whyText(q.why ?? 'cap'))}</p>`}`,
+    <p class="warn small">${esc(t('loanRisk'))}</p>` : `<p class="warn fin-why" id="l-why" role="status">${esc(gapText('loan', loanGap(q.ok ? { ...q, ok: false, why: q.why ?? 'cap' } : q, s), iso))}</p>`}`,
   ok ? (panel) => {
     const amt = Number((panel.querySelector('#l-amt') as HTMLInputElement).value), term = Number((panel.querySelector('#l-term') as HTMLInputElement).value);
     const errs: string[] = [];
@@ -1475,7 +1512,7 @@ function annuityPanel(): void {
   openPanel(`<h2 tabindex="-1">${esc(t('annuityTitle'))}</h2>
     <p class="muted">${esc(t('annuityHelp'))}</p>
     ${ok ? `<p id="a-rate">${esc(t('annuityRate', { principal: money(10_000 / rate, iso), amount: money(q.per1000 * 10 / rate, iso) }))}</p>
-    <label class="inline">${esc(t('annuityAmt'))} <input type="number" id="a-amt" min="1" max="${max}" value="${Math.max(1, Math.floor(max / 2))}" inputmode="numeric"> <span class="mono small">${esc(sym)}</span></label>` : `<p class="warn" id="a-why">${esc(whyText(q.why ?? 'nocash'))}</p>`}
+    <label class="inline">${esc(t('annuityAmt'))}${esc(t('finInputUnit', { sym }))} <input type="number" id="a-amt" min="1" max="${max}" value="${Math.max(1, Math.floor(max / 2))}" inputmode="numeric"></label>` : `<p class="warn fin-why" id="a-why" role="status">${esc(gapText('annuity', annuityGap(q.ok ? { ...q, ok: false, why: q.why ?? 'nocash' } : q, s), iso))}</p>`}
     ${s.econ.annuity > 0 ? `<p>${esc(t('annuityHave', { amount: money(s.econ.annuity) }))}</p>` : ''}`,
   ok ? (panel) => {
     const amt = Number((panel.querySelector('#a-amt') as HTMLInputElement).value);
