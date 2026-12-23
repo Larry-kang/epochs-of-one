@@ -574,7 +574,22 @@ function lifeView(): void {
   on('#spd-cycle', () => setSpeed(SPEEDS[(SPEEDS.indexOf(r.speed) + 1) % SPEEDS.length]!));
   const skipDec = () => { closeMenu(); r.skipping = true; r.paused = false; r.last = performance.now(); syncPause(); };
   on('#skip-dec', skipDec); on('#skip-dec-m', skipDec);
-  const toggleAuto = () => { pref.set(K_AUTO, autoOn() ? '0' : '1'); const pressed = String(autoOn()); (root.querySelector('#auto') as HTMLElement).setAttribute('aria-pressed', pressed); (root.querySelector('#auto-m') as HTMLElement).setAttribute('aria-pressed', pressed); closeMenu(); };
+  const syncAutoButtons = () => {
+    const pressed = String(autoOn());
+    root.querySelector<HTMLElement>('#auto')?.setAttribute('aria-pressed', pressed);
+    root.querySelector<HTMLElement>('#auto-m')?.setAttribute('aria-pressed', pressed);
+  };
+  const toggleAuto = () => {
+    const nextOn = !autoOn();
+    pref.set(K_AUTO, nextOn ? '1' : '0');
+    syncAutoButtons();
+    if (run && !run.s.death) {
+      const settings = lifestyleAt(run.s.actions, run.s.age);
+      if (nextOn && settings.autoPlan !== 'on') decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'on' });
+      else if (!nextOn && settings.autoPlan === 'on') decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'off' });
+    }
+    closeMenu();
+  };
   on('#auto', toggleAuto); on('#auto-m', toggleAuto);
   on('#auto-plan-m', () => { closeMenu(); autoPlanSheet(); });
   on('#more', () => { const m = root.querySelector('#menu') as HTMLElement; m.hidden = !m.hidden; (root.querySelector('#more') as HTMLElement).setAttribute('aria-expanded', String(!m.hidden)); });
@@ -609,7 +624,7 @@ const closeMenu = () => {
   root.querySelector('#more')?.setAttribute('aria-expanded', 'false');
 };
 
-/** Annual policy is independent from the older auto-choice button. */
+/** Integrated auto-mode settings: auto-choice + contextual annual planning modules. */
 function autoPlanSheet(): void {
   const r = run;
   if (!r || document.querySelector('dialog[open]')) return;
@@ -618,21 +633,42 @@ function autoPlanSheet(): void {
   const d = document.createElement('dialog');
   d.id = 'auto-plan-sheet'; d.className = 'sheet';
   d.setAttribute('aria-labelledby', 'auto-plan-title');
+  const modules = [
+    ['autoInvest', 'autoLifeInvest'],
+    ['autoHouse', 'autoLifeHouse'],
+    ['autoLifestyle', 'autoLifeRoutine'],
+    ['autoCareer', 'autoLifeCareer'],
+    ['autoJobAuto', 'autoLifeJobAuto'],
+  ] as const;
   d.innerHTML = `<h2 id="auto-plan-title">${esc(t('autoLifeTitle'))}</h2>
     <p class="muted">${esc(t('autoLifeNote'))}</p>
+    <div><label><input id="ap-autoChoice" type="checkbox"> ${esc(t('autoLifeChoice'))}</label></div>
     <div><label><input id="ap-autoPlan" type="checkbox"> ${esc(t('autoLifeEnable'))}</label></div>
     <fieldset aria-label="${esc(t('autoLifeModules'))}">
-      ${(['autoInvest', 'autoCareer', 'autoLifestyle'] as const).map((key) => `<div><label><input id="ap-${key}" type="checkbox"> ${esc(t(key === 'autoInvest' ? 'autoLifeInvest' : key === 'autoCareer' ? 'autoLifeCareer' : 'autoLifeRoutine'))}</label></div>`).join('')}
+      ${modules.map(([key, label]) => `<div><label><input id="ap-${key}" type="checkbox"> ${esc(t(label))}</label></div>`).join('')}
       <p id="auto-invest-handback" hidden><button id="auto-invest-return" class="ghost">${esc(t('autoLifeHandback'))}</button></p>
     </fieldset><div class="cta-row"><button id="auto-plan-close" class="primary">${esc(t('autoLifeClose'))}</button></div>`;
-  const toggles = ['autoPlan', 'autoInvest', 'autoCareer', 'autoLifestyle'] as const;
+  const toggles = ['autoPlan', 'autoInvest', 'autoHouse', 'autoLifestyle', 'autoCareer', 'autoJobAuto'] as const;
+  const choiceInput = d.querySelector<HTMLInputElement>('#ap-autoChoice')!;
   const update = () => {
     const settings = lifestyleAt(r.s.actions, r.s.age);
     const enabled = settings.autoPlan === 'on';
-    for (const key of toggles) d.querySelector<HTMLInputElement>('#ap-' + key)!.checked = key === 'autoPlan' ? enabled : settings[key] !== 'off';
+    choiceInput.checked = autoOn();
+    for (const key of toggles) {
+      const checked = key === 'autoPlan' ? enabled : key === 'autoJobAuto' ? settings[key] === 'on' : settings[key] !== 'off';
+      d.querySelector<HTMLInputElement>('#ap-' + key)!.checked = checked;
+    }
     d.querySelector<HTMLFieldSetElement>('fieldset')!.disabled = !enabled;
+    d.querySelector<HTMLInputElement>('#ap-autoJobAuto')!.disabled = !enabled || settings.autoCareer === 'off';
     d.querySelector<HTMLElement>('#auto-invest-handback')!.hidden = r.s.flags.autoInvestManual !== true;
   };
+  choiceInput.addEventListener('change', () => {
+    pref.set(K_AUTO, choiceInput.checked ? '1' : '0');
+    const pressed = String(autoOn());
+    root.querySelector<HTMLElement>('#auto')?.setAttribute('aria-pressed', pressed);
+    root.querySelector<HTMLElement>('#auto-m')?.setAttribute('aria-pressed', pressed);
+    update();
+  });
   for (const key of toggles) {
     const input = d.querySelector<HTMLInputElement>('#ap-' + key)!;
     input.addEventListener('change', () => { decide({ t: 'life', age: r.s.age, key, value: input.checked ? 'on' : 'off' }); update(); });
@@ -1162,7 +1198,15 @@ function showChoice(): void {
     const stop = () => { clearTimeout(autoTimer); box.querySelector('.autobar')?.remove(); box.querySelector('.opt.pre')?.classList.remove('pre'); };
     box.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('button')) stop(); }, { once: true });
     on('#auto-stop', stop);
-  } else on('#auto-now', () => { pref.set(K_AUTO, '1'); (root.querySelector('#auto') as HTMLElement).setAttribute('aria-pressed', 'true'); showChoice(); });
+  } else on('#auto-now', () => {
+    pref.set(K_AUTO, '1');
+    root.querySelector<HTMLElement>('#auto')?.setAttribute('aria-pressed', 'true');
+    root.querySelector<HTMLElement>('#auto-m')?.setAttribute('aria-pressed', 'true');
+    if (run && !run.s.death && lifestyleAt(run.s.actions, run.s.age).autoPlan !== 'on') {
+      decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'on' });
+    }
+    showChoice();
+  });
 }
 function hideChoice(): void {
   const r = run; const box = root.querySelector('#choice') as HTMLElement | null;
