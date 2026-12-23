@@ -60,3 +60,54 @@ for (const accept of [false, true]) {
     expect(save.actions).toContainEqual({ t: 'autoJob', age: s.age, accept });
   });
 }
+
+test('toolbar auto integrates with annual plan, sub-toggles persist, and full-auto job runs cleanly with financial logs', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wealthyCfg: LifeConfig = {
+    seed: 'e2e-auto-43', era: { kind: 'past', year: 1980 }, nowYear: 2026,
+    engineVersion: '0.25.0', occ: true, l2: true, hr: true,
+    constraints: { ...NO_CONSTRAINTS, country: { kind: 'fixed', value: 'TWN' }, quintile: { kind: 'fixed', value: 4 } },
+  };
+  await openSaved(page, { v: 1, cfg: wealthyCfg, years: 22, paceMin: 30, speed: 1 });
+
+  // Turning on toolbar Auto also activates annual auto-planning and its housing module.
+  await page.locator('#auto').click();
+  await expect(page.locator('#auto')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#more').click();
+  await page.locator('#auto-plan-m').click();
+  const plan = page.locator('#auto-plan-sheet');
+  await expect(plan.locator('#ap-autoChoice')).toBeChecked();
+  await expect(plan.locator('#ap-autoPlan')).toBeChecked();
+  await expect(plan.locator('#ap-autoInvest')).toBeChecked();
+  await expect(plan.locator('#ap-autoHouse')).toBeChecked();
+  await expect(plan.locator('#ap-autoLifestyle')).toBeChecked();
+  await expect(plan.locator('#ap-autoJobAuto')).not.toBeChecked();
+
+  // Enable optional full-auto job offer handling and verify persistence across reload.
+  await plan.locator('#ap-autoJobAuto').check();
+  await plan.locator('#auto-plan-close').click();
+  await expect(plan).toBeHidden();
+
+  await page.reload();
+  await page.locator('#cont').click();
+  await page.locator('#more').click();
+  await page.locator('#auto-plan-m').click();
+  await expect(plan.locator('#ap-autoJobAuto')).toBeChecked();
+  await plan.locator('#auto-plan-close').click();
+
+  // Verify active save persisted the autoPlan and autoJobAuto actions before life ends.
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('epochs.save.v1')!));
+  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoPlan', value: 'on' }));
+  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoJobAuto', value: 'on' }));
+
+  // Fast-forward to end of life: full-auto job offers should not interrupt with #auto-job-sheet.
+  await page.locator('#more').click();
+  await page.locator('#skip').click();
+  await expect(page.locator('#auto-job-sheet')).toBeHidden();
+  await expect(page.locator('#ending')).toBeVisible();
+
+  // Verify the rendered full life log contains readable auto financial decision records and no raw event IDs.
+  const logText = await page.locator('#dp-log').textContent();
+  expect(logText).toMatch(/自動調整投資配置|Auto-adjusted investment allocation/);
+  expect(logText).not.toMatch(/\b(rt_\w+|autoInvest\w+|autoHouse\w+|autoLiving\w+)\b/);
+});

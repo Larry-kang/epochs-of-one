@@ -24,11 +24,32 @@
  "Bật kế hoạch hằng năm"
 ],
 "autoLifeNote": [
- "只套用這段人生。工作邀約由你確認，不會自動買房。",
- "Applies only to this life. You decide on job offers. It does not buy homes automatically.",
- "この人生のみに適用されます。仕事のオファーは自分で決めます。住宅は自動購入しません。",
- "이 인생에만 적용됩니다. 채용 제안은 직접 결정하며 집은 자동으로 사지 않습니다.",
- "Chỉ áp dụng cho cuộc đời này. Bạn quyết định nhận việc; kế hoạch không tự mua nhà."
+ "整合自動抉擇與年度自動規劃（投資、買房／租屋、花費與生活水準、職涯），只套用這段人生，可隨時個別開關或手動接管。",
+ "Combines auto-choices with annual planning (investing, housing, spending & living standard, career) for this life. Toggle any item or take over anytime.",
+ "自動選択と年間自動プラン（投資・住宅・支出と生活水準・キャリア）を統合します。この人生のみに適用され、項目ごとに切替可能です。",
+ "자동 선택과 연간 자동 계획(투자, 주거, 소비·생활수준, 경력)을 통합합니다. 이 인생에만 적용되며 항목별로 켜고 끌 수 있습니다.",
+ "Kết hợp tự chọn quyết định và kế hoạch hằng năm (đầu tư, nhà ở, chi tiêu & mức sống, sự nghiệp) cho cuộc đời này. Có thể bật/tắt từng mục bất cứ lúc nào."
+],
+"autoLifeChoice": [
+ "自動抉擇（倒數自動選取）",
+ "Auto-pick life choices",
+ "選択カードを自動で選ぶ",
+ "선택 카드 자동 결정",
+ "Tự động chọn thẻ quyết định"
+],
+"autoLifeHouse": [
+ "買房／租屋決策",
+ "Housing (buy or rent)",
+ "住宅（購入・賃貸）",
+ "주거 (매수·임대)",
+ "Nhà ở (mua hoặc thuê)"
+],
+"autoLifeJobAuto": [
+ "全自動處理工作邀約（不彈窗中斷）",
+ "Auto-handle job offers (no pause)",
+ "仕事のオファーを自動判断（一時停止しない）",
+ "채용 제안 자동 처리 (중단 없음)",
+ "Tự xử lý lời mời việc làm (không tạm dừng)"
 ],
 "autoLifeModules": [
  "策略項目",
@@ -5975,6 +5996,55 @@ null
  "이 일자리 제안을 거절했다.",
  null
 ],
+"autoInvestSet": [
+ "依目前年齡與財務狀況自動調整投資配置（風險資產 {riskPct}%、防禦與現金 {safePct}%）。",
+ "Auto-adjusted investment allocation ({riskPct}% growth, {safePct}% defensive & cash).",
+ "年齢と家計に合わせて投資配分を自動調整した（リスク資産 {riskPct}%、防御・現金 {safePct}%）。",
+ "나이와 재무 상황에 맞춰 투자 배분을 자동 조정했다 (위험자산 {riskPct}%, 방어·현금 {safePct}%).",
+ "Tự động điều chỉnh phân bổ đầu tư theo độ tuổi và tài chính ({riskPct}% tăng trưởng, {safePct}% phòng thủ & tiền mặt)."
+],
+"autoInvestPause": [
+ "因現金吃緊或負債壓力，暫停自動加碼投資。",
+ "Paused auto-investing due to tight cash or debt pressure.",
+ "現金不足または負債圧力のため、自動投資を一時停止した。",
+ "현금 부족이나 부채 부담으로 자동 투자를 잠시 중단했다.",
+ "Tạm dừng tự động đầu tư do tiền mặt eo hẹp hoặc áp lực nợ."
+],
+"autoHouseBuy": [
+ "評估財務與家庭狀況後自動買房（房價 {price}、頭期款 {amount}、{term} 年期房貸）。",
+ "Auto-bought a home based on finances and family needs (price {price}, down {amount}, {term}-yr mortgage).",
+ "家計と家族状況を踏まえて住宅を自動購入した（価格 {price}、頭金 {amount}、{term}年ローン）。",
+ "재무와 가족 상황을 고려해 집을 자동 매수했다 (집값 {price}, 계약금 {amount}, {term}년 대출).",
+ "Tự động mua nhà theo tình hình tài chính và gia đình (giá {price}, trả trước {amount}, vay {term} năm)."
+],
+"autoHouseRent": [
+ "評估頭期款與居住傾向後，暫時維持租屋。",
+ "Reviewed finances and preferences, choosing to keep renting for now.",
+ "資金と居住傾向を踏まえ、当面は賃貸を続けることにした。",
+ "재무와 주거 성향을 고려해 당분간 임대를 유지하기로 했다.",
+ "Sau khi đánh giá tài chính và nhu cầu ở, tạm thời tiếp tục thuê nhà."
+],
+"autoHouseSell": [
+ "為緩解現金流與負債壓力，自動賣出自住房改為租屋（淨額 {amount}）。",
+ "Auto-sold the home to ease cash-flow stress and switched to renting (net {amount}).",
+ "資金繰りの負担を和らげるため自宅を自動売却し賃貸へ切り替えた（純額 {amount}）。",
+ "현금 흐름 부담을 덜기 위해 자가를 자동 매도하고 임대로 전환했다 (순액 {amount}).",
+ "Tự động bán nhà để giảm áp lực dòng tiền và chuyển sang thuê (ròng {amount})."
+],
+"autoLivingUp": [
+ "現金流寬裕，自動調升日常花費與生活水準。",
+ "Comfortable cash flow: auto-upgraded daily spending and living standard.",
+ "家計に余裕があるため、生活水準を自動で引き上げた。",
+ "현금 흐름이 여유로워 일상 소비와 생활수준을 자동으로 높였다.",
+ "Dòng tiền dư dả, tự động nâng mức chi tiêu và chất lượng sống."
+],
+"autoLivingCut": [
+ "現金吃緊或有負債壓力，自動節流降低日常開銷。",
+ "Tight cash or debt pressure: auto-trimmed daily spending and living standard.",
+ "家計が厳しいため、生活費を自動で引き締めた。",
+ "현금이 빠듯하거나 부채 부담이 커 일상 지출을 자동으로 줄였다.",
+ "Tiền mặt eo hẹp hoặc có áp lực nợ, tự động thắt chặt chi tiêu hằng ngày."
+],
 "rt_familyDinner": [
  "安排和家人吃晚餐，花了 {amount}。",
  "Planned a family dinner routine and spent {amount}.",
@@ -5995,6 +6065,55 @@ null
  "トレーナーのレッスンを受け、{amount} を使った。",
  "코칭 수업을 받고 {amount}을 썼다.",
  null
+],
+"rt_parkWalk": [
+ "安排定期到公園散步運動。",
+ "Made time for regular walks in the park.",
+ "定期的に公園を散歩することにした。",
+ "정기적으로 공원을 산책하기로 했다.",
+ "Duy trì thói quen đi dạo ở công viên."
+],
+"rt_library": [
+ "定期去圖書館看書自學。",
+ "Visited the library regularly to read and study.",
+ "定期的に図書館へ通って勉強した。",
+ "정기적으로 도서관에 가서 공부했다.",
+ "Thường xuyên đến thư viện đọc sách và tự học."
+],
+"rt_certificate": [
+ "報名專業證照進修，花了 {amount}。",
+ "Invested in a professional certification for {amount}.",
+ "専門資格の取得に取り組み、{amount} を使った。",
+ "전문 자격증을 준비하며 {amount}을 썼다.",
+ "Học lấy chứng chỉ chuyên môn, tốn {amount}."
+],
+"rt_languageCourse": [
+ "報名語言進修課程，花了 {amount}。",
+ "Took a language course and spent {amount}.",
+ "語学コースを受講し、{amount} を使った。",
+ "어학 강좌를 수강하며 {amount}을 썼다.",
+ "Tham gia khóa học ngoại ngữ, tốn {amount}."
+],
+"rt_eduFund": [
+ "為孩子提撥教育基金，花了 {amount}。",
+ "Set aside {amount} for the children's education fund.",
+ "子どもの教育資金として {amount} を積み立てた。",
+ "자녀 교육 자금으로 {amount}을 마련했다.",
+ "Dành {amount} cho quỹ giáo dục của con."
+],
+"rt_concert": [
+ "安排看一場音樂會放鬆心情，花了 {amount}。",
+ "Went to a concert to unwind and spent {amount}.",
+ "リフレッシュのためにコンサートへ行き、{amount} を使った。",
+ "기분 전환으로 콘서트에 다녀오며 {amount}을 썼다.",
+ "Đi xem hòa nhạc thư giãn, tốn {amount}."
+],
+"rt_spa": [
+ "安排去 SPA 放鬆保養，花了 {amount}。",
+ "Treated yourself to a spa session for {amount}.",
+ "リフレッシュにスパへ行き、{amount} を使った。",
+ "휴식을 위해 스파를 이용하며 {amount}을 썼다.",
+ "Đi spa thư giãn, tốn {amount}."
 ],
 "study_prize": [
 "期末成績單上多了一張獎狀。你偷偷把它貼在書桌前。",
