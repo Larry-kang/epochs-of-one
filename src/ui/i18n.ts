@@ -118,7 +118,7 @@ export function money(x: number, iso: string | null = curIso): string {
   const sign = v < 0 ? '−' : '';
   return `${sign}${sym}${nf.format(Math.abs(Math.round(v)))}`;
 }
-/** amounts the player types (loan, annuity) stay in the engine unit; this labels them */
+/** Global source figures explicitly denominated in international dollars. */
 export const moneyUsd = (x: number): string => money(x, null);
 export const num = (x: number): string => nf.format(x);
 /** compact count for thousands of births (e.g. 1.33 億 / 133M) */
