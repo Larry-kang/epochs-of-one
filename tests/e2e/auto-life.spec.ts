@@ -81,9 +81,14 @@ test('toolbar auto integrates with annual plan, sub-toggles persist, and full-au
   await expect(plan.locator('#ap-autoInvest')).toBeChecked();
   await expect(plan.locator('#ap-autoHouse')).toBeChecked();
   await expect(plan.locator('#ap-autoLifestyle')).toBeChecked();
-  await expect(plan.locator('#ap-autoJobAuto')).not.toBeChecked();
+  // PR #47 follow-up: with toolbar auto-choice on and autoJobAuto unset, job offers ARE auto-handled, so the box shows checked.
+  await expect(plan.locator('#ap-autoJobAuto')).toBeChecked();
 
   // Enable optional full-auto job offer handling and verify persistence across reload.
+  // The box is already shown checked (unset + auto-choice on = auto-handled), so record an explicit 'on':
+  // switch it off and back on, which is what a player does to pin full-auto job handling.
+  await plan.locator('#ap-autoJobAuto').uncheck();
+  await expect(plan.locator('#ap-autoJobAuto')).not.toBeChecked();
   await plan.locator('#ap-autoJobAuto').check();
   await plan.locator('#auto-plan-close').click();
   await expect(plan).toBeHidden();

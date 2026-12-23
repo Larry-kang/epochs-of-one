@@ -3278,11 +3278,18 @@ null
 "이 숫자들은 무엇인가요?",
 "Những con số này nghĩa là gì?"
 ],
+"smartStartNote": [
+"學識＝家庭資源與起點基礎",
+"· family resources & starting point",
+"知識＝家庭の資源と出発点の基礎",
+"지식 = 가족 자원과 출발점의 기초",
+null
+],
 "statsExplainBody": [
-"四個數值都是 0–100。健康影響生病的機率，快樂會被生活事件和選擇推高或拉低，學識影響升學與工作，人際影響結婚與交朋友。它們不會改變真實的死亡率資料。",
-"All four run 0–100. Health affects illness, happiness moves with events and choices, knowledge affects school and work, social affects marriage and friends. None of them change the real mortality data.",
-"4つの数値はすべて0〜100です。健康は病気の確率に、幸福は出来事や選択に、知識は進学と仕事に、人間関係は結婚や友人関係に影響します。どれも実際の死亡率データを変えるものではありません。",
-"네 수치는 모두 0~100입니다. 건강은 질병 확률에, 행복은 사건과 선택에, 지식은 진학과 일에, 인간관계는 결혼과 친구 관계에 영향을 줍니다. 어느 것도 실제 사망률 데이터를 바꾸지 않습니다.",
+"四個數值都是 0–100。健康影響生病的機率，快樂會被生活事件和選擇推高或拉低，學識影響升學與工作，人際影響結婚與交朋友。0 歲的學識是起點值，反映家庭資源與起點基礎。它們不會改變真實的死亡率資料。",
+"All four run 0–100. Health affects illness, happiness moves with events and choices, knowledge affects school and work, social affects marriage and friends. Knowledge at age 0 is a starting value reflecting family resources and the starting point. None of them change the real mortality data.",
+"4つの数値はすべて0〜100です。健康は病気の確率に、幸福は出来事や選択に、知識は進学と仕事に、人間関係は結婚や友人関係に影響します。0歳の知識は、家庭の資源と出発点の基礎を反映した初期値です。どれも実際の死亡率データを変えるものではありません。",
+"네 수치는 모두 0~100입니다. 건강은 질병 확률에, 행복은 사건과 선택에, 지식은 진학과 일에, 인간관계는 결혼과 친구 관계에 영향을 줍니다. 0세의 지식은 가족 자원과 출발점의 기초를 반영한 시작 값입니다. 어느 것도 실제 사망률 데이터를 바꾸지 않습니다.",
 null
 ],
 "famTitle": [
@@ -4608,6 +4615,13 @@ null
 "{name}의 고등교육 총취학률은 약 {p}였습니다.",
 null
 ],
+"fact_unemp_latest": [
+"{name}最近一年資料（推估）的失業率約 {p}。",
+"Unemployment in {name}, based on the latest available year (estimate), was about {p}.",
+"{name}の直近のデータ（推計）による失業率は約 {p} でした。",
+"{name}의 최근 자료(추정) 기준 실업률은 약 {p}였습니다.",
+null
+],
 "fact_unemp": [
 "{name}當年的失業率約 {p}。",
 "Unemployment in {name} that year was about {p}.",
@@ -4634,6 +4648,13 @@ null
 "Around {year}, women in {name} had about {v} children each over a lifetime.",
 "{year}年ごろ、{name}の女性は生涯に平均約 {v} 人の子どもを産みました。",
 "{year}년경 {name}의 여성은 평생 평균 약 {v}명의 아이를 낳았습니다.",
+null
+],
+"fact_gdp_latest": [
+"{name}最近一年資料（推估）的人均 GDP（購買力平價，2021 年國際元）約 {v}。",
+"GDP per capita in {name}, based on the latest available year (estimate) (PPP, 2021 international $), was about {v}.",
+"{name}の直近のデータ（推計）による1人当たりGDP（PPP、2021年国際ドル）は約 {v} でした。",
+"{name}의 최근 자료(추정) 기준 1인당 GDP(PPP, 2021년 국제달러)는 약 {v}였습니다.",
 null
 ],
 "fact_gdp": [
