@@ -21,6 +21,11 @@ export interface MinorDef { id: string; from: number; to: number; p: number; con
 export const MINOR: MinorDef[] = pool.decisions as MinorDef[];
 const MINOR_BY = new Map(MINOR.map((d) => [d.id, d]));
 export const minorById = (id: string) => MINOR_BY.get(id);
+/** The old candidate pool must be preserved for already played years; new saves store zero. */
+export function migrateSportsCfg<C extends { sportsFrom?: number }>(cfg: C, age: number): C {
+  return cfg.sportsFrom === undefined ? { ...cfg, sportsFrom: age } : cfg;
+}
+
 /** chance per year that a small decision card is drawn at all (pacing; design) */
 export const MINOR_RATE = 0.38;
 export const CHOICE_ORDER: ChoiceId[] = ['vaccine', 'school', 'hs', 'uni', 'grad', 'career', 'move', 'marry', 'child', 'parents', 'treat', 'switch', 'startup', 'illicit', 'illicit_exit'];
@@ -85,6 +90,11 @@ export function offersAt(x: ChoiceCtx): ChoiceOffer[] {
 function minorCond(x: ChoiceCtx, g: number, k: string): boolean {
   const { s, calYear } = x; const k2 = s.career; const f = s.family;
   if (k.startsWith('y')) { const [a, b] = k.slice(1).split('-').map(Number); return calYear >= a! && calYear <= b!; }
+  // Existing saves replay their original pool before the migration age.
+  // Tokyo 2020 was held in 2021; future tournaments follow their usual four-year cycle.
+  const legacySports = typeof s.flags.sportsFrom === 'number' && s.age < s.flags.sportsFrom;
+  if (k === 'summer-olympics') return legacySports || calYear === 2021 || (calYear % 4 === 0 && calYear !== 2020);
+  if (k === 'mens-world-cup') return legacySports || calYear % 4 === 2;
   switch (k) {
     case 'student': return s.age >= k2.entry && s.age < k2.studyUntil && k2.plan !== 'none';
     case 'work': return s.econ.employed; case 'married': return !!f.spouse; case 'single': return !f.spouse; case 'kids': return f.children.length > 0;

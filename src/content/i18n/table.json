@@ -1431,10 +1431,10 @@ null
 null
 ],
 "annuityRate": [
-"每投入 US$10,000，每年可領 {amount}。",
-"Each US$10,000 pays {amount} a year.",
-"1万米ドルごとに年 {amount} を受け取れます。",
-"1만 달러당 연 {amount}를 받습니다.",
+"每投入 {principal}，每年可領 {amount}。",
+"Each {principal} pays {amount} a year.",
+"{principal} ごとに年 {amount} を受け取れます。",
+"{principal}당 연 {amount}를 받습니다.",
 null
 ],
 "annuityAmt": [

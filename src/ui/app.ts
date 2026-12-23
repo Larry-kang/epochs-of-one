@@ -4,7 +4,7 @@ import { applyUpdate, type SwLike } from './update.ts';
 import { APP, NOW_YEAR, ENGINE_VERSION, APP_VERSION, BTC_FUTURE_DAMPENED } from '../config.ts';
 import { loadIndex, preloadDemography, bundle, loadFinance, loadWpp, wppLoaded } from './data.ts';
 import { wppAt } from '../engine/life/fertility.ts';
-import { t, tMaybe, compact, locale, LANGS, LANG_NAMES, getLang, setLang, type Lang, eventText, esc, contentLangAttr, contentTranslated, countryName, money, moneyUsd, setMoneyCountry, pctText } from './i18n.ts';
+import { t, tMaybe, compact, locale, LANGS, LANG_NAMES, getLang, setLang, type Lang, eventText, esc, contentLangAttr, contentTranslated, countryName, money, moneyUsd, currencyOf, setMoneyCountry, pctText } from './i18n.ts';
 import { lifeMapTitle } from './lifemap-title.ts';
 import { lineChart } from './charts.ts';
 import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, type LifeConfig } from '../engine/life/sim.ts';
@@ -13,7 +13,7 @@ import { instName, instAt, labourNote, INST } from '../engine/life/institutions.
 import { ending } from '../engine/life/ending.ts';
 import { personName } from './logic/person-name.ts';
 import { seriesAt } from '../engine/data/types.ts';
-import { defaultPick, minorById, type ChoiceOffer } from '../engine/life/choices.ts';
+import { defaultPick, minorById, migrateSportsCfg, type ChoiceOffer } from '../engine/life/choices.ts';
 import type { Action, LifeState } from '../engine/life/state.ts';
 import { available, INVEST_ASSETS, type InvestAsset } from '../engine/finance/access.ts';
 import { LAST_DATA_YEAR, type PriceAsset } from '../engine/finance/returns.ts';
@@ -147,7 +147,7 @@ async function openShared(hash: string): Promise<void> {
   const r = await readHash(hash, APP_VERSION);
   const fail = (msg: string) => { intro(); const n = document.createElement('p'); n.className = 'warn replay-notice'; n.id = 'replay-notice'; n.setAttribute('role', 'alert'); n.textContent = msg; root.querySelector('.home')?.prepend(n); };
   if (!r.ok) { fail(r.reason === 'version' ? t('replayOld', { v: r.v ?? '?', cur: APP_VERSION }) : t('replayBad')); return; }
-  const cfg = cfgFrom(r.p, NOW_YEAR, ENGINE_VERSION);
+  const cfg = migrateSportsCfg(cfgFrom(r.p, NOW_YEAR, ENGINE_VERSION), 200);
   let s: LifeState | null;
   try { s = await replay(cfg, 200, r.p.actions); for (let i = 0; s && i < 200 && !s.death; i++) s = advanceYear(bundle(), s, contentEvents); } catch { s = null; } // malformed actions → notice, never a blank page
   if (!s?.death) { fail(t('replayBad')); return; }
@@ -330,11 +330,11 @@ function submitHome(): void {
   const pick = String(fd.get('country') ?? '');
   const byPop = pick === POP; const iso = byPop ? '' : pick;
   const constraints = iso ? { country: { kind: 'fixed' as const, value: iso }, sex: { kind: 'random' as const }, quintile: { kind: 'random' as const }, urban: { kind: 'random' as const } } : undefined;
-  void birth({ seed, era, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true, ...(constraints ? { constraints } : {}), ...(byPop ? { by: 'pop' as const } : {}) }, home.pace, true);
+  void birth({ seed, era, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true, sportsFrom: 0, ...(constraints ? { constraints } : {}), ...(byPop ? { by: 'pop' as const } : {}) }, home.pace, true);
 }
 
 // v0.20.0 (item 5 P1, A1): daily theme — same seed and birth year for everyone on a UTC day; never a crisis (year, birthplace)
-const dailyCfg = (seed: string, year: number): LifeConfig => ({ seed, era: { kind: 'past', year }, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true });
+const dailyCfg = (seed: string, year: number): LifeConfig => ({ seed, era: { kind: 'past', year }, nowYear: NOW_YEAR, engineVersion: ENGINE_VERSION, occ: true, l2: true, hr: true, sportsFrom: 0 });
 function dailyToday(): { day: string; seed: string; year: number } {
   const day = utcDay(new Date()), seed = dailySeed(day);
   return pickDaily(day, index.birthYears[0], NOW_YEAR - 1, (y) => { const b = drawBirth(index, dailyCfg(seed, y)); return 'infeasible' in b ? null : b.iso; });
@@ -1376,40 +1376,46 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
 let houseTerm = 30;
 function loanPanel(bridge: boolean): void {
   const s = run!.s; const q = decisionQuote(bundle(), s).loan;
-  const def = bridge ? Math.min(q.max, Math.ceil(q.bridgeNeed)) : Math.floor(q.max / 2);
+  const iso = s.born.iso, { rate, sym } = currencyOf(iso);
+  const max = Math.floor(q.max * rate), ok = q.ok && max >= 1;
+  const limit = money(max / rate, iso);
+  const def = bridge ? Math.min(max, Math.ceil(q.bridgeNeed * rate)) : Math.floor(max / 2);
   openPanel(`<h2 tabindex="-1">${esc(t(bridge ? 'bridgeTitle' : 'loanTitle'))}</h2>
-    ${bridge ? `<p class="prompt" id="bridge-msg">${esc(t('bridgeMsg', { amount: moneyUsd(q.bridgeNeed) }))}</p>` : ''}
-    <dl class="facts"><dt>${esc(t('loanMax'))}</dt><dd id="l-max">${esc(moneyUsd(q.max))}${q.src === 'proxy' ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
+    ${bridge ? `<p class="prompt" id="bridge-msg">${esc(t('bridgeMsg', { amount: money(q.bridgeNeed, iso) }))}</p>` : ''}
+    <dl class="facts"><dt>${esc(t('loanMax'))}</dt><dd id="l-max">${esc(limit)}${q.src === 'proxy' ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</dd>
     <dt>${esc(t('floatRate'))}</dt><dd>${pctR(q.rate)} <span class="badge" title="${esc(t('rateTitle'))}">${esc(t('est'))}</span></dd>
     ${q.noteKey && q.noteKey !== 'none' ? `<dt>${esc(t('ruleNote'))}</dt><dd><small id="l-rule">${esc(t(('rn_' + q.noteKey) as 'rn_tw'))}</small></dd>` : ''}</dl>
-    ${q.ok ? `<label class="inline">${esc(t('loanAmt'))} <input type="number" id="l-amt" min="1" max="${Math.floor(q.max)}" value="${Math.max(1, def)}" inputmode="numeric"> <span class="mono small">US$</span></label>
+    ${ok ? `<label class="inline">${esc(t('loanAmt'))} <input type="number" id="l-amt" min="1" max="${max}" value="${Math.max(1, def)}" inputmode="numeric"> <span class="mono small">${esc(sym)}</span></label>
     <label class="inline">${esc(t('loanTerm'))} <input type="number" id="l-term" min="1" max="7" value="${bridge ? 3 : PARAMS.creditTerm.value}" inputmode="numeric"></label>
     ${bridge ? '' : `<fieldset><legend>${esc(t('loanUse'))}</legend><label><input type="radio" name="l-use" value="cash" checked> ${esc(t('useCash'))}</label><label><input type="radio" name="l-use" value="invest"> ${esc(t('useInvest'))}</label></fieldset>`}
-    <p class="warn small">${esc(t('loanRisk'))}</p>` : `<p class="warn" id="l-why">${esc(whyText(q.why))}</p>`}`,
-  q.ok ? (panel) => {
+    <p class="warn small">${esc(t('loanRisk'))}</p>` : `<p class="warn" id="l-why">${esc(whyText(q.why ?? 'cap'))}</p>`}`,
+  ok ? (panel) => {
     const amt = Number((panel.querySelector('#l-amt') as HTMLInputElement).value), term = Number((panel.querySelector('#l-term') as HTMLInputElement).value);
     const errs: string[] = [];
-    if (!(amt > 0) || amt > Math.floor(q.max)) errs.push(t('loanAmtErr', { max: moneyUsd(q.max) }));
+    if (!Number.isSafeInteger(amt) || amt < 1 || amt > max) errs.push(t('loanAmtErr', { max: limit }));
     if (!Number.isInteger(term) || term < 1 || term > 7) errs.push(t('loanTermErr'));
     panel.querySelector('#p-errs')!.innerHTML = errs.map((x) => `<li>${esc(x)}</li>`).join('');
     if (errs.length) return false;
     const use = bridge ? 'bridge' : ((panel.querySelector('input[name=l-use]:checked') as HTMLInputElement).value as 'cash' | 'invest');
-    decide({ t: 'loan', age: s.age, amount: amt, term, purpose: use });
+    decide({ t: 'loan', age: s.age, amount: amt / rate, term, purpose: use });
     return true;
   } : null);
-  if (bridge && q.ok) (root.querySelector('#p-ok') as HTMLElement).textContent = t('bridgeOk');
+  if (bridge && ok) (root.querySelector('#p-ok') as HTMLElement).textContent = t('bridgeOk');
 }
 function annuityPanel(): void {
   const s = run!.s; const q = decisionQuote(bundle(), s).annuity;
+  const iso = s.born.iso, { rate, sym } = currencyOf(iso);
+  const max = Math.floor(q.max * rate), ok = q.ok && max >= 1;
+  const limit = money(max / rate, iso);
   openPanel(`<h2 tabindex="-1">${esc(t('annuityTitle'))}</h2>
     <p class="muted">${esc(t('annuityHelp'))}</p>
-    ${q.ok ? `<p id="a-rate">${esc(t('annuityRate', { amount: moneyUsd(q.per1000 * 10) }))}</p>
-    <label class="inline">${esc(t('annuityAmt'))} <input type="number" id="a-amt" min="1" max="${Math.floor(q.max)}" value="${Math.floor(q.max / 2)}" inputmode="numeric"> <span class="mono small">US$</span></label>` : `<p class="warn" id="a-why">${esc(whyText(q.why))}</p>`}
+    ${ok ? `<p id="a-rate">${esc(t('annuityRate', { principal: money(10_000 / rate, iso), amount: money(q.per1000 * 10 / rate, iso) }))}</p>
+    <label class="inline">${esc(t('annuityAmt'))} <input type="number" id="a-amt" min="1" max="${max}" value="${Math.max(1, Math.floor(max / 2))}" inputmode="numeric"> <span class="mono small">${esc(sym)}</span></label>` : `<p class="warn" id="a-why">${esc(whyText(q.why ?? 'nocash'))}</p>`}
     ${s.econ.annuity > 0 ? `<p>${esc(t('annuityHave', { amount: money(s.econ.annuity) }))}</p>` : ''}`,
-  q.ok ? (panel) => {
+  ok ? (panel) => {
     const amt = Number((panel.querySelector('#a-amt') as HTMLInputElement).value);
-    if (!(amt > 0) || amt > Math.floor(q.max)) { panel.querySelector('#p-errs')!.innerHTML = `<li>${esc(t('loanAmtErr', { max: moneyUsd(q.max) }))}</li>`; return false; }
-    decide({ t: 'annuity', age: s.age, amount: amt });
+    if (!Number.isSafeInteger(amt) || amt < 1 || amt > max) { panel.querySelector('#p-errs')!.innerHTML = `<li>${esc(t('loanAmtErr', { max: limit }))}</li>`; return false; }
+    decide({ t: 'annuity', age: s.age, amount: amt / rate });
     return true;
   } : null);
 }
@@ -1479,7 +1485,7 @@ async function replay(cfg: LifeConfig, years: number, acts: Action[]): Promise<L
 }
 // X4: resume the life in progress (deterministic replay of the recorded recipe)
 async function resume(raw: NonNullable<ReturnType<typeof loadSave>>): Promise<void> {
-  const sv = { ...raw, cfg: migrateSaveCfgHR(migrateSaveCfgL2(migrateSaveCfg(raw.cfg, raw.years), raw.years), raw.years) }; // C0: pre-v0.9.0 saves switch to occupations from here on; v0.24.0: pre-v0.24 saves keep the old health dynamics for their recorded years
+  const sv = { ...raw, cfg: migrateSportsCfg(migrateSaveCfgHR(migrateSaveCfgL2(migrateSaveCfg(raw.cfg, raw.years), raw.years), raw.years), raw.years + (raw.actions?.some(a => a.t === 'choice' && a.age === raw.years) ? 1 : 0)) }; // C0: pre-v0.9.0 saves switch to occupations from here on; v0.24.0: pre-v0.24 saves keep the old health dynamics for their recorded years
   const act = beginAction(); if (!act) return;
   try {
     const s = await replay(sv.cfg, sv.years, sv.actions ?? []); // replay awaits the full finance prerequisites first
@@ -1494,7 +1500,7 @@ async function resume(raw: NonNullable<ReturnType<typeof loadSave>>): Promise<vo
 // H11: reopen a past life's death record
 async function reopen(l: PastLife): Promise<void> {
   if (!l.cfg) { toast(t('reopenNA')); return; }
-  const cfg = migrateSaveCfgHR(l.cfg, 200); // v0.24.0: a life recorded before health recovery replays with the old health dynamics
+  const cfg = migrateSportsCfg(migrateSaveCfgHR(l.cfg, 200), 200); // v0.24.0: a life recorded before health recovery replays with the old health dynamics
   const years = l.years ?? 200, acts = l.actions ?? [], paceMin = l.paceMin ?? 60, rec = l.rec; // captured at the click
   const act = beginAction(); if (!act) return;
   try {

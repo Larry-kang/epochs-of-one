@@ -19,7 +19,8 @@ const data = loadBundleFromDisk();
 describe('M3: golden seeds', () => {
   for (const c of CASES) {
     it(c.name, () => {
-      const s = runLife(data, c.cfg, contentEvents);
+      // Preserve the original golden histories as a regression for reopening pre-fix saves.
+      const s = runLife(data, { ...c.cfg, sportsFrom: 200 }, contentEvents);
       if ('infeasible' in s) throw new Error('infeasible');
       const snap = {
         born: { iso: s.born.iso, year: s.born.year, sex: s.born.sex, quintile: s.born.quintile, urban: s.born.urban },
