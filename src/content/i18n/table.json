@@ -6066,6 +6066,55 @@ null
  "코칭 수업을 받고 {amount}을 썼다.",
  null
 ],
+"rt_parkWalk": [
+ "安排定期到公園散步運動。",
+ "Made time for regular walks in the park.",
+ "定期的に公園を散歩することにした。",
+ "정기적으로 공원을 산책하기로 했다.",
+ "Duy trì thói quen đi dạo ở công viên."
+],
+"rt_library": [
+ "定期去圖書館看書自學。",
+ "Visited the library regularly to read and study.",
+ "定期的に図書館へ通って勉強した。",
+ "정기적으로 도서관에 가서 공부했다.",
+ "Thường xuyên đến thư viện đọc sách và tự học."
+],
+"rt_certificate": [
+ "報名專業證照進修，花了 {amount}。",
+ "Invested in a professional certification for {amount}.",
+ "専門資格の取得に取り組み、{amount} を使った。",
+ "전문 자격증을 준비하며 {amount}을 썼다.",
+ "Học lấy chứng chỉ chuyên môn, tốn {amount}."
+],
+"rt_languageCourse": [
+ "報名語言進修課程，花了 {amount}。",
+ "Took a language course and spent {amount}.",
+ "語学コースを受講し、{amount} を使った。",
+ "어학 강좌를 수강하며 {amount}을 썼다.",
+ "Tham gia khóa học ngoại ngữ, tốn {amount}."
+],
+"rt_eduFund": [
+ "為孩子提撥教育基金，花了 {amount}。",
+ "Set aside {amount} for the children's education fund.",
+ "子どもの教育資金として {amount} を積み立てた。",
+ "자녀 교육 자금으로 {amount}을 마련했다.",
+ "Dành {amount} cho quỹ giáo dục của con."
+],
+"rt_concert": [
+ "安排看一場音樂會放鬆心情，花了 {amount}。",
+ "Went to a concert to unwind and spent {amount}.",
+ "リフレッシュのためにコンサートへ行き、{amount} を使った。",
+ "기분 전환으로 콘서트에 다녀오며 {amount}을 썼다.",
+ "Đi xem hòa nhạc thư giãn, tốn {amount}."
+],
+"rt_spa": [
+ "安排去 SPA 放鬆保養，花了 {amount}。",
+ "Treated yourself to a spa session for {amount}.",
+ "リフレッシュにスパへ行き、{amount} を使った。",
+ "휴식을 위해 스파를 이용하며 {amount}을 썼다.",
+ "Đi spa thư giãn, tốn {amount}."
+],
 "study_prize": [
 "期末成績單上多了一張獎狀。你偷偷把它貼在書桌前。",
 "Your report card came with a certificate. You quietly taped it above your desk.",

@@ -240,4 +240,20 @@ describe('contextual deterministic auto decisions (issue #43)', () => {
     expect(ids.has('autoHouseBuy') || ids.has('autoHouseRent')).toBe(true);
     expect(ids.has('autoJobAccepted') || ids.has('autoJobDeclined')).toBe(true);
   });
+
+  it('registers and translates all auto financial and routine event ids (no raw ids in life log)', async () => {
+    const { ENGINE_EVENT_IDS } = await import('../../src/engine/content/registry.ts');
+    const { eventText } = await import('../../src/ui/i18n.ts');
+    const engineSet = new Set<string>(ENGINE_EVENT_IDS);
+    const autoEventIds = [
+      'autoInvestSet', 'autoInvestPause', 'autoHouseBuy', 'autoHouseRent', 'autoHouseSell', 'autoLivingUp', 'autoLivingCut',
+      'rt_familyDinner', 'rt_familyAtHome', 'rt_coachCourse', 'rt_gym', 'rt_parkWalk', 'rt_checkup',
+      'rt_eduFund', 'rt_allowance', 'rt_giftParents', 'rt_onlineCourse', 'rt_languageCourse', 'rt_certificate',
+      'rt_dining', 'rt_concert', 'rt_spa', 'rt_tripHome', 'rt_library', 'rt_donateSmall',
+    ];
+    for (const id of autoEventIds) {
+      expect(engineSet.has(id), `ENGINE_EVENT_IDS missing ${id}`).toBe(true);
+      expect(eventText(id, { amount: '100', price: '1000', term: 30, riskPct: 60, safePct: 40 }), `eventText fallback for ${id}`).not.toBe(id);
+    }
+  });
 });

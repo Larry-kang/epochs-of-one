@@ -95,14 +95,19 @@ test('toolbar auto integrates with annual plan, sub-toggles persist, and full-au
   await expect(plan.locator('#ap-autoJobAuto')).toBeChecked();
   await plan.locator('#auto-plan-close').click();
 
+  // Verify active save persisted the autoPlan and autoJobAuto actions before life ends.
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('epochs.save.v1')!));
+  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoPlan', value: 'on' }));
+  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoJobAuto', value: 'on' }));
+
   // Fast-forward to end of life: full-auto job offers should not interrupt with #auto-job-sheet.
   await page.locator('#more').click();
   await page.locator('#skip').click();
   await expect(page.locator('#auto-job-sheet')).toBeHidden();
   await expect(page.locator('#ending')).toBeVisible();
 
-  // Verify the saved life log contains readable auto financial decision records.
-  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('epochs.save.v1')!));
-  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoPlan', value: 'on' }));
-  expect(save.actions).toContainEqual(expect.objectContaining({ t: 'life', key: 'autoJobAuto', value: 'on' }));
+  // Verify the rendered full life log contains readable auto financial decision records and no raw event IDs.
+  const logText = await page.locator('#dp-log').textContent();
+  expect(logText).toMatch(/自動調整投資配置|Auto-adjusted investment allocation/);
+  expect(logText).not.toMatch(/\b(rt_\w+|autoInvest\w+|autoHouse\w+|autoLiving\w+)\b/);
 });

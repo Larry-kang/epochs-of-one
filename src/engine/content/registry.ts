@@ -179,5 +179,7 @@ export const ENGINE_EVENT_IDS = [...OCC_EVENT_IDS, ...CS_EVENT_IDS, ...INST_EVEN
   'rentalBought', 'rentalSold', 'rentalPaymentMissed', 'rentalForeclosure',
   'autoJobSearch', 'autoJobAccepted', 'autoJobDeclined', 'rt_familyDinner', 'rt_familyAtHome', 'rt_coachCourse',
   'rt_giftParents', 'rt_tripHome', 'rt_donateSmall', 'rt_gym', 'rt_checkup', 'rt_allowance', 'rt_dining', 'rt_onlineCourse',
+  'rt_parkWalk', 'rt_eduFund', 'rt_languageCourse', 'rt_certificate', 'rt_concert', 'rt_spa', 'rt_library',
+  'autoInvestSet', 'autoInvestPause', 'autoHouseBuy', 'autoHouseRent', 'autoHouseSell', 'autoLivingUp', 'autoLivingCut',
   // v0.8.0 focus
   'fc_switch', 'fc_auto', 'job_change'] as const;
