@@ -21,6 +21,7 @@ import { investedValue } from '../engine/finance/portfolio.ts';
 import { rentalSale } from '../engine/finance/rental.ts';
 import { lifeExpectancy } from '../engine/demography/lifeTable.ts';
 import { contentEvents } from '../engine/content/registry.ts';
+import { autoProfile, decideAutoJobOffer } from '../engine/life/autoPlan.ts';
 import { ITEMS, itemById, itemState, lifestyleAt, LIFESTYLE, ROUTINES, spendOpen, situationSort, sellState, owned, heavyDebt, parentOld, autoHabits, bondOf, showInvestPrompt, type Item } from '../engine/life/spend.ts';
 import { sameSecondConfigs, sameSecond, statusAt } from '../engine/life/sameSecond.ts';
 import { startMusic, stopMusic, musicOn } from './music.ts';
@@ -691,6 +692,24 @@ function showAutoJob(): boolean {
   const offer = r?.s.autoJob;
   if (!r || !offer) return false;
   if (document.getElementById('auto-job-sheet')) return true;
+  // Issue #43 follow-up: toolbar auto-choice promises an unattended life, and it now also turns on the annual plan,
+  // whose career module raises job proposals. While auto-choice is on, answer them with the same deterministic rule as
+  // autoJobAuto instead of pausing on the sheet, unless the player explicitly switched full-auto job handling off.
+  // With auto-choice off (explicit annual-plan opt-in), the proposal still waits for the player.
+  const jobAutoSetting = lifestyleAt(r.s.actions, r.s.age).autoJobAuto;
+  if (autoOn() && jobAutoSetting !== 'off') {
+    const smart = typeof r.s.flags.autoProfileSmart === 'number' ? r.s.flags.autoProfileSmart : r.s.stats.smart;
+    const prev = r.s.years[r.s.years.length - 1];
+    const accept = decideAutoJobOffer({
+      seed: r.s.seed, age: offer.age, offerId: `${offer.occ ?? 'same'}:${Math.round(offer.wage)}`, profile: autoProfile(r.s.seed, smart),
+      employed: offer.currentWage > 0, wage: offer.wage, currentWage: offer.currentWage,
+      quality: offer.quality, currentQuality: offer.currentQuality,
+      cash: r.s.econ.cash, reserve: Math.max(0, (prev?.consumption ?? 0) + (prev?.debtService ?? 0)),
+      hasFamily: !!r.s.family.spouse || r.s.family.children.length > 0,
+    });
+    decide({ t: 'autoJob', age: offer.age, accept });
+    return false;
+  }
   const wasPaused = r.paused;
   r.paused = true; r.skipping = false; syncPause();
   const d = document.createElement('dialog');
@@ -1202,9 +1221,6 @@ function showChoice(): void {
     pref.set(K_AUTO, '1');
     root.querySelector<HTMLElement>('#auto')?.setAttribute('aria-pressed', 'true');
     root.querySelector<HTMLElement>('#auto-m')?.setAttribute('aria-pressed', 'true');
-    if (run && !run.s.death && lifestyleAt(run.s.actions, run.s.age).autoPlan !== 'on') {
-      decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'on' });
-    }
     showChoice();
   });
 }
