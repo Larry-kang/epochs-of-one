@@ -1,7 +1,7 @@
 // P16 cited fact boxes. Every fact is computed from data already shipped under the project's licence policy:
 // UN WPP 2024 (CC BY 3.0 IGO) and World Bank WDI (CC BY 4.0). Wording is ours; the citation names the source.
 import type { CountryRec, Demography } from '../../engine/data/types.ts';
-import { seriesAt } from '../../engine/data/types.ts';
+import { seriesAt, seriesAfterEnd } from '../../engine/data/types.ts';
 import { t, num } from '../i18n.ts';
 import { wppAt, type WppExtra } from '../../engine/life/fertility.ts';
 import pool from '../../content/pool/content.json' with { type: 'json' };
@@ -20,7 +20,7 @@ export function factFor(id: string, c: CountryRec, name: string, year: number, d
   if (key) {
     if (ALIAS[key]) return factFor(ALIAS[key], c, name, year, demo, wpp);
     if (key === 'tfr') { const v = wppAt(wpp, 'tfr', c.iso, year); return v === undefined ? null : { text: t('fact_tfr', { year, name, v: v.toFixed(1) }), cite: WPP_(), est: year > 2023 }; }
-    if (key === 'gdp') { const r = seriesAt(c.series.gdpPcPpp, year); return { text: t('fact_gdp', { name, v: num(Math.round(r.v)) }), cite: WDI('NY.GDP.PCAP.PP.KD'), est: r.est }; }
+    if (key === 'gdp') { const r = seriesAt(c.series.gdpPcPpp, year); return { text: t(seriesAfterEnd(c.series.gdpPcPpp, year) ? 'fact_gdp_latest' : 'fact_gdp', { name, v: num(Math.round(r.v)) }), cite: WDI('NY.GDP.PCAP.PP.KD'), est: r.est }; }
     if (key === 'gini') { const r = seriesAt(c.series.gini, year); return { text: t('fact_gini', { name, v: (r.v * 100).toFixed(1) }), cite: WDI('SI.POV.GINI'), est: r.est }; }
   }
   const s = (k: keyof CountryRec['series']) => seriesAt(c.series[k], year);
@@ -41,7 +41,7 @@ export function factFor(id: string, c: CountryRec, name: string, year: number, d
     }
     case 'career': {
       const r = s('unemp');
-      return { text: t('fact_unemp', { name, p: (r.v * 100).toFixed(1) + '%' }), cite: WDI('SL.UEM.TOTL.ZS'), est: r.est };
+      return { text: t(seriesAfterEnd(c.series.unemp, year) ? 'fact_unemp_latest' : 'fact_unemp', { name, p: (r.v * 100).toFixed(1) + '%' }), cite: WDI('SL.UEM.TOTL.ZS'), est: r.est };
     }
     case 'move': {
       const r = s('urban');
