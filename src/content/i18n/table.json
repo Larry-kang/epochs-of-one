@@ -5944,6 +5944,139 @@ null
 "死亡記録を開く",
 "사망 기록 열기",
 "Mở hồ sơ"
+],
+"cm_home_tight": [
+"家裡手頭緊，買什麼都要先算過。",
+"Money is tight at home; every purchase is weighed first.",
+"家はやりくりが厳しく、買い物にはいつも慎重だ。",
+"집안 형편이 빠듯해 무엇을 살 때마다 먼저 계산한다.",
+null
+],
+"cm_home_modest": [
+"家境普通，吃穿不愁但談不上寬裕。",
+"An ordinary household—fed and clothed, though rarely with much to spare.",
+"暮らしは普通で、食べるものには困らないが余裕はあまりない。",
+"평범한 형편으로 먹고 입는 데는 모자람이 없지만 넉넉하진 않다.",
+null
+],
+"cm_home_welloff": [
+"家境寬裕，不太需要為日常開銷煩惱。",
+"A comfortable household with little worry over everyday expenses.",
+"暮らしに余裕があり、日々の出費をあまり気にせずに済む。",
+"형편이 넉넉해 일상 지출을 크게 걱정하지 않는다.",
+null
+],
+"cm_era_pre1970": [
+"那是生活物資仍不充裕的年代。",
+"It was a time when everyday goods were still scarce.",
+"まだ生活物資が十分に行き渡らない時代だった。",
+"아직 생필품이 넉넉하지 않던 시절이었다.",
+null
+],
+"cm_era_1970s": [
+"城市與生活條件正快速變化。",
+"Cities and daily life were changing rapidly.",
+"街も暮らしも急速に変わっていく時代だった。",
+"도시와 생활 환경이 빠르게 변하던 시기였다.",
+null
+],
+"cm_era_2000s": [
+"資訊與消費選擇已相當普及。",
+"Information and everyday choices were widely accessible.",
+"情報も暮らしの選択肢も広く行き渡った時代だった。",
+"정보와 생활 선택지가 널리 퍼진 시대였다.",
+null
+],
+"cm_care_family": [
+"三歲前主要由家人或手足幫忙照顧。",
+"Before age three, care came mostly from family or older siblings.",
+"三歳までは主に家族やきょうだいの手で育てられた。",
+"세 살까지는 주로 가족이나 형제자매가 돌보았다.",
+null
+],
+"cm_care_preschool_some": [
+"開始接觸附近托育或幼稚園。",
+"Preschool or nearby daycare was beginning to appear.",
+"近くの保育所や幼稚園に通い始める子も出てきた。",
+"주변 어린이집이나 유치원을 접하기 시작했다.",
+null
+],
+"cm_care_preschool": [
+"多數家庭已普遍送去托育或幼兒園。",
+"Daycare or preschool had become commonplace for most families.",
+"多くの家庭で保育所や幼稚園が一般的になっていた。",
+"대부분의 가정에서 어린이집이나 유치원에 보내는 일이 흔해졌다.",
+null
+],
+"forkStudyYears": [
+"無全職收入",
+"No full-time pay",
+"フルタイム収入なし",
+"전일제 소득 없음",
+null
+],
+"forkWorkFrom": [
+"全職起始",
+"Full-time from",
+"フルタイム開始",
+"전일제 시작",
+null
+],
+"forkStartPay": [
+"起薪約",
+"Starting pay",
+"初任給の目安",
+"초봉 약",
+null
+],
+"forkPartTime": [
+"在學打工（每年約）",
+"Part-time while studying",
+"在学中のバイト（年額目安）",
+"재학 중 아르바이트(연 약)",
+null
+],
+"forkTopPay": [
+"最高職級薪資",
+"Top rung vs entry",
+"最高職位の倍率",
+"최고 직급 배율",
+null
+],
+"forkUnemp": [
+"失業風險",
+"Job-loss risk",
+"失業リスク",
+"실업 위험",
+null
+],
+"forkSwing": [
+"收入每年浮動",
+"Income swings yearly",
+"収入は年ごとに変動",
+"수입이 매년 변동",
+null
+],
+"forkYearsUnit": [
+"{n} 年",
+"{n} y",
+"{n} 年",
+"{n}년",
+null
+],
+"forkAgeUnit": [
+"{n} 歲",
+"Age {n}",
+"{n} 歳",
+"{n}세",
+null
+],
+"forkNote": [
+"依遊戲內薪資模型估算（實質、出生國貨幣）",
+"Estimated by the in-game wage model (real, birth-country currency)",
+"ゲーム内賃金モデルによる試算（実質・出生国通貨）",
+"게임 내 임금 모델 추정(실질, 출생국 통화)",
+null
 ]
 },
 "events": {

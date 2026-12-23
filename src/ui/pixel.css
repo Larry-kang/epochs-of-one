@@ -274,3 +274,7 @@
 /* ---------- skin switch 「經典／像素」 in the pixel skin: square pixel pill ---------- */
 :root[data-skin="pixel"] .skin-switch{ border: var(--px) solid var(--px-line); border-radius: 0; box-shadow: var(--px) var(--px) 0 0 var(--px-line); }
 :root[data-skin="pixel"] .skin-switch button{ border-radius: 0; }
+
+/* batch 2 (Issue #45): pixel overrides */
+:root[data-skin="pixel"] .fork-cmp { border-top: var(--px) dashed var(--dash); margin-top: 4px; padding-top: 4px; }
+:root[data-skin="pixel"] .ev-delta { font-family: var(--num); }
