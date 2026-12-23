@@ -36,6 +36,7 @@ import { ERA_CHOICES, resolveEra, oddsRange, type EraChoice } from './logic/era.
 import { rollIntervals, rollSequence } from './logic/roll.ts';
 import { registryNo, folioLines } from './logic/cert.ts';
 import { occInSentence } from './logic/occ-text.ts'; // v0.22.1
+import { jobAutoShown } from './logic/auto-job.ts';
 import { SPEEDS, SKIP_SPEED, speedForKey, autoCountdownSec, TRAGIC_EVENTS, logMore, DEFAULT_PACE_MIN, bornBy, revealStepMs, type Speed } from './logic/play.ts';
 import { portraitSvg } from './logic/portrait.ts';
 import { factFor } from './logic/facts.ts';
@@ -547,7 +548,7 @@ function lifeView(): void {
   <h1 tabindex="-1" class="sr-only">${esc(t('age'))}</h1>
   <aside class="col-left">
     <article class="idcard card" id="idcard"></article>
-    <section class="card status"><h2 class="serif">${esc(t('statusTitle'))} <small class="mono">0–100</small></h2>
+    <section class="card status"><h2 class="serif">${esc(t('statusTitle'))} <small class="mono">0–100</small><small class="smart-start-note" id="smart-start-note" hidden></small></h2>
       <div id="stats" class="stats"></div>
       <details class="explain"><summary>${esc(t('statsExplain'))}</summary><p class="small">${esc(t('statsExplainBody'))}</p></details>
       <p class="status-line"><span id="status" class="pill-s"></span> <span class="muted small" id="where"></span> <span class="sr-only" id="who"></span></p>
@@ -657,7 +658,7 @@ function autoPlanSheet(): void {
     const enabled = settings.autoPlan === 'on';
     choiceInput.checked = autoOn();
     for (const key of toggles) {
-      const checked = key === 'autoPlan' ? enabled : key === 'autoJobAuto' ? settings[key] === 'on' : settings[key] !== 'off';
+      const checked = key === 'autoPlan' ? enabled : key === 'autoJobAuto' ? jobAutoShown(settings[key], autoOn()) : settings[key] !== 'off';
       d.querySelector<HTMLInputElement>('#ap-' + key)!.checked = checked;
     }
     d.querySelector<HTMLFieldSetElement>('fieldset')!.disabled = !enabled;
@@ -890,6 +891,10 @@ function renderLife(full: boolean): void {
   const COL: Record<string, string> = { health: 'var(--good)', happy: 'var(--gold)', smart: 'var(--stamp)', social: 'var(--bad)' };
   q('stats').innerHTML = (['health', 'happy', 'smart', 'social'] as const).map((k) =>
     `<div class="stat"><span>${esc(t(k))}</span><span class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.stats[k]}" aria-label="${esc(t(k))}"><i style="width:${s.stats[k]}%;background:${COL[k]}"></i></span><b class="mono">${s.stats[k]}</b></div>`).join('');
+  // Issue #44c: at age 0 the starting 學識 is easy to misread; say directly that it reflects family resources and the starting point.
+  const startNote = q('smart-start-note');
+  startNote.hidden = s.age !== 0;
+  startNote.textContent = s.age === 0 ? t('smartStartNote') : '';
   const last = s.years[s.years.length - 1];
   const inv = investedValue(s.portfolio);
   const heq = s.house ? s.house.value - s.house.balance : 0;

@@ -25,6 +25,10 @@ export function seriesAt(s: Series, year: number): { v: number; est: boolean } {
   const clamped = year - s.from !== i;
   return { v: s.v[i]!, est: clamped || s.imp[i] !== '' };
 }
+/** True when the year is past the last year the series holds, so seriesAt carries the latest value forward. */
+export function seriesAfterEnd(s: Series, year: number): boolean {
+  return year - s.from > s.v.length - 1;
+}
 export function simpleAt(s: SimpleSeries, year: number): number {
   const i = Math.min(Math.max(year - s.from, 0), s.v.length - 1);
   return s.v[i]!;

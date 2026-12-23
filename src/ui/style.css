@@ -462,3 +462,6 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
   #restore-bar.restore { bottom: max(12px, env(safe-area-inset-bottom)); }
   body:has(#toasts .mtoast) { --toast-reserve: 96px; }
 }
+/* Issue #44c: age-0 starting-knowledge note rides in the status heading line, so the 390px fold (life log above it) is unchanged. */
+.status h2 .smart-start-note { margin-left: 8px; font-weight: 400; color: var(--ink2); letter-spacing: 0; }
+.smart-start-note[hidden] { display: none; }
