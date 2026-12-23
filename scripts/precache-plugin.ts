@@ -36,6 +36,8 @@ export function precachePlugin(): Plugin {
       }
       for (const f of walk(publicDir).sort()) {
         const rel = relative(publicDir, f).split('\\').join('/');
+        // Cloudflare Pages config file: not a served asset (Pages answers /_headers with the SPA fallback).
+        if (rel === '_headers') continue;
         files.add('./' + rel);
         h.update(rel);
         h.update(readFileSync(f));

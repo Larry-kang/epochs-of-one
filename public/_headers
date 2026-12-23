@@ -1,0 +1,12 @@
+# Cloudflare Pages security headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# Mirrors the <meta> CSP in index.html and adds directives a <meta> CSP cannot enforce.
+# style-src 'unsafe-inline': the UI renders style="..." attributes (progress bars, life map).
+# img-src data:: pixel-skin icons are inline data:image/svg+xml.
+# worker-src 'self': offline service worker ./sw.js. Fonts are self-hosted under /fonts/.
+# clipboard is intentionally not restricted: the app copies the seed / share link.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
