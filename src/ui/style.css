@@ -445,3 +445,20 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
   .rental-method { grid-template-columns: 1fr; }
   .rental-facts { gap: 5px 9px; }
 }
+
+/* batch 3: finance condition hint — grey text + left border */
+.fin-why { color: var(--ink3); border-left: 3px solid var(--rule); padding: 6px 12px; font-size: 0.92rem; }
+
+@media (max-width: 700px) {
+  #choice.modal {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; transform: none;
+    width: 100%; max-width: 100%; margin: 0;
+    max-height: min(60dvh, calc(100dvh - var(--topbar-h, 124px) - var(--toast-reserve, 0px) - 96px));
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    border-radius: 14px 14px 0 0; border-bottom: 0;
+    padding: 14px 16px calc(12px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .18);
+  }
+  #restore-bar.restore { bottom: max(12px, env(safe-area-inset-bottom)); }
+  body:has(#toasts .mtoast) { --toast-reserve: 96px; }
+}

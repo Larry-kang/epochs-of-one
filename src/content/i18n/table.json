@@ -5944,6 +5944,90 @@ null
 "死亡記録を開く",
 "사망 기록 열기",
 "Mở hồ sơ"
+],
+"finAgeInvest": [
+"{n} 歲起可投資（還差 {k} 歲）",
+"Investing opens at {n} (in {k} y)",
+"{n}歳から投資可能（あと{k}年）",
+"{n}세부터 투자 가능 ({k}년 후)",
+null
+],
+"finAgeHouse": [
+"{n} 歲起可買房（還差 {k} 歲）",
+"Buying a home opens at {n} (in {k} y)",
+"{n}歳から住宅購入可能（あと{k}年）",
+"{n}세부터 주택 구매 가능 ({k}년 후)",
+null
+],
+"finAgeLoan": [
+"{n} 歲起可申請信貸（還差 {k} 歲）",
+"Loans open at {n} (in {k} y)",
+"{n}歳からローン申込可能（あと{k}年）",
+"{n}세부터 대출 신청 가능 ({k}년 후)",
+null
+],
+"finAgeAnnuity": [
+"{n} 歲起可購買年金（還差 {k} 歲）",
+"Annuities open at {n} (in {k} y)",
+"{n}歳から年金購入可能（あと{k}年）",
+"{n}세부터 연금 구매 가능 ({k}년 후)",
+null
+],
+"finNoincomeHouse": [
+"開始工作後可買房",
+"Available once you start working",
+"働き始めると住宅を購入できます",
+"일을 시작하면 주택을 구매할 수 있습니다",
+null
+],
+"finNoincomeLoan": [
+"開始工作後可申請信貸",
+"Available once you start working",
+"働き始めるとローンを申し込めます",
+"일을 시작하면 대출을 신청할 수 있습니다",
+null
+],
+"finDownShort": [
+"頭期款還差 {amount}",
+"Down payment short by {amount}",
+"頭金が{amount}不足しています",
+"계약금 {amount} 부족",
+null
+],
+"finIncomeShort": [
+"年收入還差 {amount}",
+"Income short by {amount} a year",
+"年収が{amount}不足しています",
+"연소득 {amount} 부족",
+null
+],
+"finFrozenUntil": [
+"信用凍結中，{year} 年起解除",
+"Credit frozen until {year}",
+"信用凍結中、{year}年に解除",
+"신용 동결 중, {year}년에 해제",
+null
+],
+"finCooldownUntil": [
+"{year} 年起可再開槓桿",
+"Leverage available again from {year}",
+"{year}年からレバレッジを再開できます",
+"{year}년부터 레버리지 재개 가능",
+null
+],
+"finSpendShort": [
+"還差 {amount}",
+"Short by {amount}",
+"{amount}不足",
+"{amount} 부족",
+null
+],
+"finInputUnit": [
+"（{sym}）",
+"({sym})",
+"（{sym}）",
+"({sym})",
+null
 ]
 },
 "events": {
