@@ -660,6 +660,8 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       if (rental) {
         const stress = evaluateRentalStressSale({
           mode: autoRental.mode, sameAgeTrade, alreadyForeclosed: foreclosedThisAge,
+          // investedNow is unlevered holdings + net leveraged equity A-L after marketStep;
+          // rebalanceStep can realize positive equity for deficits (not gross exposure).
           cash, liquidInvestments: investedNow, actualCons, nonRentalSvc,
           rentalValue: rental.value, rentalBalance: rental.balance,
         });
@@ -723,9 +725,9 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
           }
         }
       }
-      // Task 3 reserve floor, recomputed from the post-decision state (cash/house/debt/rental
-      // after any buy or stress sale this year; self-home already settled above). Holding B
-      // uses the current rental value and its next payment; the prospect floor uses current
+      // C0 purchase-prospect floor, recomputed from the post-decision state (cash/house/debt/rental
+      // after any buy or stress sale this year; self-home already settled above). Owning
+      // a rental releases the extra floor; the prospect floor uses current
       // cash only (T <= cash + 2*S) at the next future eligible window. Inactive unless the
       // rental mode is auto; the amount only ever caps NEW purchases below (no extra sales).
       const reserveSnap: LifeState = {
@@ -982,9 +984,9 @@ export const AUTO_RENTAL_YEAR_END_FLAGS = {
   diagCashAfter: 'autoRentalDiagCashAfter',
   diagExpectedCF: 'autoRentalDiagExpectedCF',
   diagStressBuffer: 'autoRentalDiagStressBuffer',
-  /** Task 3: active reserve cash floor (holding B / prospect T), 0 when inactive. */
+  /** C0: active prospect cash floor T, 0 when inactive or holding. */
   diagReserveTarget: 'autoRentalDiagReserveTarget',
-  /** Task 3: reserve reason ('holding' | 'prospect' | floor/mode reason), distinct from diagReason. */
+  /** C0: reserve reason ('owned' | 'prospect' | floor/mode reason), distinct from diagReason. */
   diagReserveReason: 'autoRentalDiagReserveReason',
   /** Task 3: purchases foregone this year for the reserve and returned to cash. */
   diagReserveWithheld: 'autoRentalDiagReserveWithheld',

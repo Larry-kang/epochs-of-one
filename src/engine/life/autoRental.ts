@@ -450,13 +450,13 @@ export interface RentalReserveAfterDecisionInput extends AutoRentalInput {
   nextRentalPayment?: number;
 }
 
-export type RentalReserveAfterDecisionReason = 'holding' | 'prospect' | 'invalidData'
+export type RentalReserveAfterDecisionReason = 'owned' | 'prospect' | 'invalidData'
   | 'optedOut' | 'paused' | 'manualLocked' | 'notProperty' | 'ineligible' | 'outsideWindow' | 'infeasible';
 
 export interface RentalReserveAfterDecision {
   active: boolean;
   reason: RentalReserveAfterDecisionReason;
-  /** Cash floor to preserve: B when holding, minimum structural T when a property prospect is active, else 0. */
+  /** Cash floor to preserve: minimum structural T when a property prospect is active, else 0. */
   target: number;
   candidateTarget: number | null;
   term: RentalTerm | null;
@@ -467,8 +467,9 @@ export interface RentalReserveAfterDecision {
 }
 
 /**
- * Task-3 reserve target, evaluated AFTER the year’s rental decision with post-trade cash:
- * - Holding: B = actualCons + nonRentalSvc + value*(upkeep+bigRepair) + next rental payment.
+ * C0 reserve target, evaluated AFTER the year’s rental decision with post-trade cash:
+ * - Holding: release the prospect reserve. The purchase-time B gate remains intact;
+ *   ordinary investment and contractual settlement continue without an extra holding floor.
  * - Prospect (no rental): only property preference; the floor is evaluated at the next
  *   future eligible review window (strictly after a completed review, cooldown/buy-age
  *   resolved at that window) and must be feasible with current cash alone: T <= cash + 2*S.
@@ -510,9 +511,7 @@ export function rentalReserveAfterDecision(x: RentalReserveAfterDecisionInput): 
       || (x.rentalValue ?? -1) < 0 || (x.nextRentalPayment ?? -1) < 0) {
       return decided(false, 'invalidData', 0, null, null);
     }
-    const buffer = x.actualCons + x.nonRentalSvc
-      + (x.rentalValue ?? 0) * (RENTAL.upkeep + RENTAL.bigRepair) + (x.nextRentalPayment ?? 0);
-    return decided(true, 'holding', buffer, buffer, null);
+    return decided(false, 'owned', 0, null, null);
   }
 
   if (preference !== 'property') {

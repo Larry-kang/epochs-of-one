@@ -658,7 +658,7 @@ function rentalDiagnostics(s: LifeState): string {
   const target = Number(s.flags[f.diagReserveTarget] ?? 0);
   const withheld = Number(s.flags[f.diagReserveWithheld] ?? 0);
   return `<div class="ar-diagnostics">
-    ${decision ? `<p class="muted small">${esc(t('arDecision'))}: ${esc(t(decision))}</p>` : ''}
+    ${decision ? `<p class="muted small">${esc(t('arDecision'))}${getLang() === 'zh-TW' || getLang() === 'ja' ? '：' : ': '}${esc(t(decision))}</p>` : ''}
     ${!s.rental && state.mode === 'auto' && state.preference !== 'none' ? `<p class="muted small">${esc(next === null ? t('arNoWindow') : t('arNext', { age: next }))}</p>` : ''}
     ${state.mode === 'auto' && target > 0 ? `<dl class="rental-facts"><dt>${esc(t('arFloor'))}</dt><dd>${esc(money(target))}</dd><dt>${esc(t('liquid'))}</dt><dd>${esc(money(s.econ.cash))}</dd><dt>${esc(t('arWithheld'))}</dt><dd>${esc(money(withheld))}</dd></dl><p class="muted small">${esc(t('arCashNote'))}</p>` : ''}
   </div>`;
@@ -672,6 +672,7 @@ function drawRentalControls(container: HTMLElement, r: Run, refresh: () => void)
   container.innerHTML = `<h3>${esc(t('arTitle'))}</h3>
     <p class="rental-status" role="status"><strong>${esc(t(modeLabel[state.mode]))}</strong> · ${esc(t('arHolding', { count: r.s.rental ? 1 : 0 }))}</p>
     <p class="muted small" id="ar-intro">${esc(t(state.optedIn ? 'arContractNote' : 'arIntro'))}</p>
+    ${state.lockedByPlayer && !r.s.rental ? `<p class="muted small">${esc(t('arManualEmpty'))}</p>` : ''}
     <label class="ar-toggle"><input id="ar-enable" type="checkbox" aria-describedby="ar-intro"${state.moduleEnabled ? ' checked' : ''}> ${esc(t('arEnable'))}</label>
     ${state.optedIn ? `<label class="rental-method"><span>${esc(t('arPreference'))}</span><select id="ar-preference">${Object.entries(labels).map(([v,label]) => `<option value="${v}"${state.preference === v ? ' selected' : ''}>${esc(t(label))}</option>`).join('')}</select></label>
       ${state.preference === 'none' && !r.s.rental ? `<p class="muted small">${esc(t('arNoInterest'))}</p>` : ''}

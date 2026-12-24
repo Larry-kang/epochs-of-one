@@ -5,18 +5,21 @@ import { contentEvents } from '../src/engine/content/registry.ts';
 import { advanceYear, applyAction, newLife, AUTO_RENTAL_LIFE_KEYS as K, AUTO_RENTAL_OPT_IN_VALUE as V, AUTO_RENTAL_YEAR_END_FLAGS as F, type LifeConfig } from '../src/engine/life/sim.ts';
 import { NO_CONSTRAINTS } from '../src/engine/demography/birth.ts';
 import type { LifeState } from '../src/engine/life/state.ts';
+import { RENTAL } from '../src/engine/finance/rental.ts';
 import type { RentalReserveAfterDecisionInput, RentalStressSaleInput, RentalStressSaleDecision } from '../src/engine/life/autoRental.ts';
 
-// Research only: same production simulation, with solely holding B altered for sensitivities.
+// Research only: C0 uses production policy unchanged; recreate the archived C/half-B
+// holding-floor formula solely for paired counterfactuals, never in product code.
 const ctx = vi.hoisted(() => ({ variant: 'A', annual: undefined as RentalReserveAfterDecisionInput | undefined, stress: undefined as { input: RentalStressSaleInput, output: RentalStressSaleDecision } | undefined }));
 vi.mock('../src/engine/life/autoRental.ts', async importOriginal => {
   const actual = await importOriginal<typeof import('../src/engine/life/autoRental.ts')>();
   return { ...actual, evaluateRentalStressSale: (x: RentalStressSaleInput) => { const output=actual.evaluateRentalStressSale(x); ctx.stress={input:x,output}; return output; }, rentalReserveAfterDecision: (x: RentalReserveAfterDecisionInput) => {
     ctx.annual = x;
     const out = actual.rentalReserveAfterDecision(x);
-    if (out.active && out.source === 'holding') {
-      if (ctx.variant === 'C0') return { ...out, active: false, target: 0 };
-      if (ctx.variant === 'C-half') return { ...out, target: Math.max(0, out.target - 0.5*x.actualCons) };
+    if (out.reason === 'owned' && (ctx.variant === 'C' || ctx.variant === 'C-half')) {
+      const B = x.actualCons + x.nonRentalSvc + (x.rentalValue ?? 0)*(RENTAL.upkeep + RENTAL.bigRepair) + (x.nextRentalPayment ?? 0);
+      const target = ctx.variant === 'C-half' ? Math.max(0, B - 0.5*x.actualCons) : B;
+      return { ...out, active: true, reason: 'holding', target, candidateTarget: B };
     }
     return out;
   }};
@@ -73,10 +76,11 @@ function simulate(cfg: LifeConfig, variant: Variant) {
 }
 it('paired actual rental balance cohort (research only)',()=>{
   const n=Number(process.env.RENTAL_MC_N??64);
+  const prefix=process.env.RENTAL_MC_PREFIX??'ar52';
   const out=[];
   for(const iso of ['TWN','USA','DEU','IND']) for(const year of [1960,1980]) for(const band of ['lower','upper']) {
     for(let i=0;i<n;i++){
-      const cfg: LifeConfig={seed:`ar52-${iso}-${year}-${band}-${i}`,era:{kind:'past',year},nowYear:2026,engineVersion:'0.10.0',occ:true,l2:true,hr:true,autoSpend:true,constraints:{...NO_CONSTRAINTS,country:{kind:'fixed',value:iso as never},quintile:{kind:'fixed',value:(band==='lower'?1+i%2:4+i%2) as 1|2|4|5}}};
+      const cfg: LifeConfig={seed:`${prefix}-${iso}-${year}-${band}-${i}`,era:{kind:'past',year},nowYear:2026,engineVersion:'0.10.0',occ:true,l2:true,hr:true,autoSpend:true,constraints:{...NO_CONSTRAINTS,country:{kind:'fixed',value:iso as never},quintile:{kind:'fixed',value:(band==='lower'?1+i%2:4+i%2) as 1|2|4|5}}};
       if(process.env.RENTAL_MC_TRACE && cfg.seed!==process.env.RENTAL_MC_TRACE) continue;
       const results=Object.fromEntries(variants.map(v=>[v,simulate(cfg,v)]));
       out.push({iso,year,band,i,results});

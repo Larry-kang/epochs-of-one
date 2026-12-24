@@ -25,10 +25,6 @@ import {
   type Portfolio,
 } from '../../src/engine/finance/portfolio.ts';
 import { RENTAL, type Rental } from '../../src/engine/finance/rental.ts';
-import { pmt } from '../../src/engine/finance/credit.ts';
-import { lendingRate } from '../../src/engine/finance/returns.ts';
-import { seriesAt } from '../../src/engine/data/types.ts';
-import { PARAMS } from '../../src/engine/params.ts';
 import type { LifeState } from '../../src/engine/life/state.ts';
 
 const data = loadBundleFromDisk();
@@ -73,17 +69,14 @@ describe('nextFutureRentalReviewAge (strictly after the completed year)', () => 
   });
 });
 
-describe('rentalReserveAfterDecision: holding buffer B', () => {
+describe('rentalReserveAfterDecision: C0 releases the reserve after buying', () => {
   const held = (over: PolicyOver = {}) => rentalReserveAfterDecision(policyInput({
     hasRental: true, rentalValue: 1_000_000, nextRentalPayment: 20_000, ...over,
   }));
 
-  it('B = actualCons + nonRentalSvc + value*(upkeep+bigRepair) + next rental payment', () => {
-    const r = held();
-    expect(r.active).toBe(true);
-    expect(r.reason).toBe('holding');
-    expect(r.target).toBeCloseTo(200_000 + 20_000 + 1_000_000 * (RENTAL.upkeep + RENTAL.bigRepair) + 20_000, 6);
-    expect(r.nextReviewAge).toBe(35);
+  it.each(['none', 'opportunity', 'property'] as const)('holding never caps investments (%s)', (preference) => {
+    const r = held({ preference });
+    expect(r).toMatchObject({ active: false, reason: 'owned', target: 0, candidateTarget: null, term: null });
   });
 
   it('is inactive when the rental mode is off, paused or manually locked', () => {
@@ -299,25 +292,23 @@ function bigRentalOwned(s: LifeState): LifeState {
   };
 }
 
-describe('engine: holding floor suppresses only new purchases (paired vs rental-locked baseline)', () => {
-  it('withholds purchases, preserves baseline sales per sleeve, flags B target/reason/withheld', () => {
+describe('engine: C0 holding leaves normal investment unchanged (paired vs rental-locked baseline)', () => {
+  it('preserves all baseline purchases and sales per sleeve, releases target immediately', () => {
     const base = bigRentalOwned(readyInvest(adultAt(35)));
     const auto = advanceYear(data, base);
     const baseline = advanceYear(data, lockRental(base));
     expect(auto.rental).toBeDefined();
     expect(baseline.rental).toBeDefined();
     const flags = reserveFlags(auto);
-    const row = auto.years.at(-1)!;
-    const expectedB = row.consumption + auto.rental!.value * (RENTAL.upkeep + RENTAL.bigRepair);
-    expect(flags.reason).toBe('holding');
-    expect(Number(flags.target)).toBeCloseTo(expectedB, 6);
+    expect(flags).toMatchObject({ reason: 'owned', target: 0, withheld: 0 });
     expect(flags.nextReviewAge).toBe(-1); // held: no buy window to show
     expect(reserveFlags(baseline)).toMatchObject({ reason: 'manualLocked', target: 0, withheld: 0 });
-    expectCappedPair(auto, baseline);
-    expect(Number(flags.withheld)).toBeGreaterThan(0);
+    expect(auto.econ.cash).toBeCloseTo(baseline.econ.cash, 6);
+    expect(auto.portfolio.hold).toEqual(baseline.portfolio.hold);
+    expect(auto.portfolio.basis).toEqual(baseline.portfolio.basis);
   });
 
-  it('overlapping self-home counts its mortgage service once inside B (no double-use of cash)', () => {
+  it('overlapping self-home does not reintroduce a holding floor; both equities counted once', () => {
     const s0 = adultAt(35);
     const house: LifeState['house'] = {
       value: 500_000, price0: 500_000, boughtYear: s0.born.year + s0.age - 5, balance: 100_000, termLeft: 20, missed: 0, est: false,
@@ -329,16 +320,10 @@ describe('engine: holding floor suppresses only new purchases (paired vs rental-
     const baseline = advanceYear(data, lockRental(x));
     expect(auto.house).toBeDefined();
     expect(auto.rental).toBeDefined();
-    const calYear = s0.born.year + s0.age;
-    const piOf = (iso: string, y: number) => seriesAt(data.country(iso as never).series.cpi, y).v;
-    const mortgageRate = lendingRate(data.markets!, s0.cur, calYear, piOf).i + PARAMS.mortgageSpread.value;
-    const expectedSvc = pmt(auto.house!.balance, mortgageRate, Math.max(1, auto.house!.termLeft));
     const row = auto.years.at(-1)!;
-    const expectedB = row.consumption + expectedSvc
-      + auto.rental!.value * (RENTAL.upkeep + RENTAL.bigRepair);
-    expect(reserveFlags(auto).reason).toBe('holding');
-    expect(Number(reserveFlags(auto).target)).toBeCloseTo(expectedB, 6);
-    expectCappedPair(auto, baseline);
+    expect(reserveFlags(auto)).toMatchObject({ reason: 'owned', target: 0, withheld: 0 });
+    expect(auto.econ.cash).toBeCloseTo(baseline.econ.cash, 6);
+    expect(auto.portfolio.hold).toEqual(baseline.portfolio.hold);
     // Row identity still holds with both properties counted once.
     expect(row.netWorth).toBeCloseTo(row.cash + row.invested + row.houseEquity + row.rentalEquity! - row.debt, 6);
   });
@@ -371,9 +356,8 @@ describe('engine: holding floor suppresses only new purchases (paired vs rental-
     };
     const auto = advanceYear(data, x);
     const baseline = advanceYear(data, lockRental(x));
-    // Reserve target is still reported for research, but nothing is withheld from a manual plan.
-    expect(reserveFlags(auto).reason).toBe('holding');
-    expect(Number(reserveFlags(auto).target)).toBeGreaterThan(0);
+    // Holding releases the reserve, and manual investment is unchanged.
+    expect(reserveFlags(auto)).toMatchObject({ reason: 'owned', target: 0 });
     expect(reserveFlags(auto).withheld).toBe(0);
     expect(auto.econ.cash).toBeCloseTo(baseline.econ.cash, 6);
     expect(auto.portfolio.hold).toEqual(baseline.portfolio.hold);

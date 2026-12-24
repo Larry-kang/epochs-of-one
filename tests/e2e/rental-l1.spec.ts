@@ -103,6 +103,8 @@ for (const width of [390, 1280]) for (const skin of ['classic', 'pixel']) {
     await page.locator('#auto-plan-m').click();
     const plan = page.locator('#auto-plan-sheet');
     await expect(plan.locator('#ar-enable')).not.toBeChecked();
+    await expect(plan.locator('#ar-intro')).toContainText('60%');
+    await expect(plan.locator('#ar-intro')).toContainText('自住房');
     await plan.locator('#ap-autoPlan').check();
     await expect(plan.locator('#ar-enable')).not.toBeChecked();
     await plan.locator('#ar-enable').check();
@@ -132,7 +134,9 @@ for (const width of [390, 1280]) for (const skin of ['classic', 'pixel']) {
     await panel.locator('#rental-sell').click();
     await panel.locator('#rental-confirm').click();
     await expect(panel.locator('.rental-status')).toContainText('由我管理');
+    await expect(panel.getByText('目前未持有出租房，已由你接管，不會自動買房。')).toBeVisible();
     await panel.locator('#ar-control').click();
+    await expect(panel.getByText('目前未持有出租房，已由你接管，不會自動買房。')).toHaveCount(0);
     await expect(panel.locator('.rental-status')).toContainText('自動管理中');
     await expect.poll(() => stagedActions(page)).toEqual([expect.objectContaining({t:'buyRental'}), expect.objectContaining({t:'sellRental'})]);
     expect(errors).toEqual([]);

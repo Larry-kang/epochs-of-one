@@ -199,11 +199,11 @@
  "Bật tự động quản lý nhà cho thuê"
 ],
 "arIntro": [
- "最多一戶，角色不一定有購屋意願。啟用後可調整偏好，仍須通過財務條件；較晚啟用可能沒有合法購買時機。",
- "One rental at most. Your character may not want to buy; you can change their preference after enabling. Financial checks still apply, and late activation may leave no eligible buying window.",
- "賃貸物件は最大1戸です。購入を希望しない人物もいます。有効化後に好みを変更できます。資金条件を満たす必要があり、開始が遅いと購入機会がない場合があります。",
- "임대 주택은 한 채까지입니다. 인물이 구매를 원하지 않을 수도 있습니다. 켠 뒤 선호를 바꿀 수 있습니다. 재정 조건은 그대로 적용되며 늦게 켜면 구매할 시기가 없을 수도 있습니다.",
- "Tối đa một nhà cho thuê. Nhân vật có thể không muốn mua; bạn có thể đổi sở thích sau khi bật. Vẫn phải đủ điều kiện tài chính, và nếu bật muộn có thể không còn cơ hội mua."
+ "最多一戶出租房，自住房另計。預設 60% 角色不偏好出租房；啟用後可調整偏好，仍須通過財務條件，較晚啟用可能沒有合法購買時機。",
+ "One rental at most, separate from your home. By default, 60% of characters have no rental-buying preference. You can change it after enabling; financial checks still apply, and late activation may leave no eligible buying window.",
+ "賃貸物件は最大1戸で、自宅とは別です。初期設定では60%の人物が賃貸物件の購入を希望しません。有効化後に好みを変更できますが、資金条件があり、開始が遅いと購入機会がない場合があります。",
+ "임대 주택은 한 채까지이며 실거주 주택과 별개입니다. 기본적으로 인물의 60%는 임대 주택 구매를 선호하지 않습니다. 켠 뒤 선호를 변경할 수 있지만 재정 조건은 적용되며 늦게 켜면 구매할 시기가 없을 수도 있습니다.",
+ "Tối đa một nhà cho thuê, tách biệt với nhà ở. Mặc định, 60% nhân vật không ưu tiên mua nhà cho thuê. Bạn có thể đổi sở thích sau khi bật; vẫn phải đủ điều kiện tài chính và nếu bật muộn có thể không còn cơ hội mua."
 ],
 "arOff": [
  "未啟用自動管理",
@@ -218,6 +218,13 @@
  "自動管理を一時停止中",
  "자동 관리 일시 정지",
  "Tạm dừng tự động quản lý"
+],
+"arManualEmpty": [
+ "目前未持有出租房，已由你接管，不會自動買房。",
+ "You own no rental and have taken control; no rental will be bought automatically.",
+ "現在、賃貸物件はなく、あなたが管理を引き継いでいます。自動購入は行われません。",
+ "현재 임대 주택이 없으며 직접 관리 중입니다. 자동으로 구매하지 않습니다.",
+ "Hiện chưa có nhà cho thuê và bạn đã tiếp quản; hệ thống sẽ không tự động mua."
 ],
 "arManual": [
  "由我管理",

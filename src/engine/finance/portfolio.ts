@@ -122,7 +122,7 @@ export interface RentalReserveCapInput {
   cashBefore: number;
   /** Cash after the normal rebalance. */
   cashAfter: number;
-  /** Cash floor to preserve (holding B or prospect T); <= 0 disables the cap. */
+  /** Cash floor to preserve (prospect T); <= 0 disables the cap. */
   reserveTarget: number;
   /** Sleeves the caller froze (targeted but not buyable); left untouched and excluded from pooled totals. */
   frozenAssets?: ReadonlySet<PriceAsset>;
