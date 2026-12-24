@@ -177,6 +177,13 @@
  "지난해 실제 주택 대출 상환액",
  "Tiền vay nhà thực trả năm trước"
 ],
+"arRentalIntro": [
+ "出租房與自住房分開。自動管理會按偏好及財務條件在年末買賣；你也能手動接管。",
+ "Rentals are separate from your home. Automatic management may trade at year-end based on your preference and finances; you can take over manually.",
+ "賃貸住宅は自宅と別です。自動管理は好みと財務条件に応じて年末に売買し、手動でも引き継げます。",
+ "임대 주택은 실거주 주택과 별개입니다. 자동 관리는 선호와 재무 조건에 따라 연말에 거래하며 직접 관리할 수 있습니다.",
+ "Nhà cho thuê tách biệt với nhà ở. Tự động quản lý có thể mua bán cuối năm theo sở thích và tài chính; bạn vẫn có thể tự quản lý."
+],
 "arTitle": [
  "出租房自動管理",
  "Automatic rental management",

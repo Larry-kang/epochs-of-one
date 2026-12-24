@@ -114,6 +114,7 @@ for (const width of [390, 1280]) for (const skin of ['classic', 'pixel']) {
     await plan.locator('#auto-plan-close').click();
     let panel = await openRents(page);
     await expect(panel.getByText('長期預期年現金流', { exact: true })).toBeVisible();
+    await expect(panel.getByText(/自動管理會按偏好及財務條件在年末買賣/)).toBeVisible();
     await expect(panel.locator('.rental-status')).toContainText('自動管理中');
     await panel.locator('#rental-buy').click();
     await panel.locator('#rental-back').click();

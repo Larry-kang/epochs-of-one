@@ -1516,6 +1516,7 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
     .map(([key, value, id]) => `<dt>${esc(t(key))}</dt><dd${id ? ' id="' + id + '"' : ''}>${esc(value)}</dd>`).join('')}</dl>`;
   const draw = (focus?: string) => {
     const s = r.s; const owned = s.rental; const quote = rentalQuote(bundle(), s, term);
+    const rentalIntro = t(readAutoRentalState(s).mode === 'auto' ? 'arRentalIntro' : 'rentalIntro');
     const sale = owned ? rentalSale(owned) : 0;
     const reason = quote.why && (quote.why === 'reserve' ? t('rentalWhyReserve')
       : quote.why === 'closed' ? t('rentalWhyClosed') : quote.why === 'nodown' ? t('rentalWhyDown')
@@ -1543,10 +1544,10 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
       review ? `<section class="rental-review"><h3 tabindex="-1" id="rental-review-title">${esc(t(review === 'buy' ? 'rentalBuyReview' : 'rentalSellReview'))}</h3>
         ${review === 'buy' ? facts([['rentalMethod', t(term ? 'rentalMortgage' : 'rentalCash')], ['rentalPayNow', money(quote.down)], ['rentalCashAfter', money(quote.cashAfter)]]) : facts([['rentalSaleNet', money(sale)]])}
         <p>${esc(t(reviewCopy))}</p>${readAutoRentalState(s).optedIn ? `<p class="muted small">${esc(t('arManualTrade'))}</p>` : ''}</section><div class="row"><button id="rental-back">${esc(t('cancel'))}</button><button class="primary" id="rental-confirm">${esc(t(review === 'buy' ? 'rentalBuyNow' : 'rentalSellNow'))}</button></div>`
-      : owned ? `<p class="muted">${esc(t('rentalIntro'))} ${esc(nameOf(owned.country))}</p>${ownerLedger}
+      : owned ? `<p class="muted">${esc(rentalIntro)} ${esc(nameOf(owned.country))}</p>${ownerLedger}
         ${owned.lastCashflow === undefined ? `<p class="muted">${esc(t(s.events.some(e => e.id === 'autoRentalBuy' && e.age === s.age - 1) ? 'arEndYear' : 'rentalPending'))}</p>` : ''}${owned.missed ? `<p class="warn">${esc(t('rentalDelinquent'))}</p>` : ''}
         <div class="row"><button id="rental-close">${esc(t('close'))}</button><button id="rental-sell" class="primary">${esc(t('rentalSell'))}</button></div>` :
-        `<p class="muted">${esc(t('rentalIntro'))}</p>
+        `<p class="muted">${esc(rentalIntro)}</p>
         ${canQuote ? `<label class="rental-method" for="rental-term"><span>${esc(t('rentalMethod'))}</span>
           <select id="rental-term"><option value="0"${term === 0 ? ' selected' : ''}>${esc(t('rentalCash'))}</option><option value="30"${term === 30 ? ' selected' : ''}>${esc(t('rentalMortgage'))}</option></select></label>
         ${acquisition}<section class="rental-ledger"><h3>${esc(t('rentalAnnual'))}</h3>${facts([
