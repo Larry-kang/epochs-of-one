@@ -18,6 +18,7 @@ import { yearReturns, sigmaOf, lendingRate } from '../finance/returns.ts';
 import { marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
 import { autoInvestTarget } from '../finance/autoInvest.ts';
 import { autoProfile, decideAutoJobOffer, planAutoCareer, planAutoHousing, planAutoInvestment, planAutoLifestyle, planAutoLivingStandard, type AutoJobOffer, type AutoRoutineSetting } from './autoPlan.ts';
+import { AUTO_RENTAL_POLICY_VERSION, rentalControlMode, rentalProfile, type RentalControlMode, type RentalPreference } from './autoRental.ts';
 import { clampStat, type Action, type House, type LifeState, type YearRow } from './state.ts';
 import type { PersonalLoan } from '../finance/types.ts';
 import { pmt, creditRule, annuityPayout, houseReturn, pensionFor } from '../finance/credit.ts';
@@ -731,6 +732,74 @@ export function runLife(data: DataBundle, cfg: LifeConfig, events?: EventSystem,
   return s;
 }
 
+/**
+ * Automatic-rental control (Issue #52, Task 2a only — no annual auto trades yet).
+ * Opt-in is an explicit age-stamped life action; the generic global autoPlan switch
+ * never enables it. Flags are rebuilt by replaying those actions through applyAction.
+ */
+export const AUTO_RENTAL_FLAGS = {
+  version: 'autoRentalVersion',
+  module: 'autoRentalModule',
+  preference: 'autoRentalPreference',
+  preferenceOverride: 'autoRentalPreferenceOverride',
+  reviewOffset: 'autoRentalReviewOffset',
+  manualLock: 'autoRentalManualLock',
+} as const;
+export const AUTO_RENTAL_LIFE_KEYS = {
+  optIn: 'autoRentalOptIn',
+  module: 'autoRental',
+  preference: 'autoRentalPreference',
+  manualLock: 'autoRentalManual',
+  handBack: 'autoRentalHandBack',
+} as const;
+/** The only accepted opt-in value: the explicit policy version being opted into. */
+export const AUTO_RENTAL_OPT_IN_VALUE = `v${AUTO_RENTAL_POLICY_VERSION}` as const;
+
+export interface AutoRentalState {
+  optedIn: boolean;
+  /** Stored opt-in policy version, or null when never explicitly opted in. */
+  version: number | null;
+  moduleEnabled: boolean;
+  preference: RentalPreference;
+  preferenceOverride: boolean;
+  reviewOffset: number;
+  lockedByPlayer: boolean;
+  globalAuto: boolean;
+  mode: RentalControlMode;
+}
+
+const AUTO_RENTAL_LIFE_KEY_VALUES: ReadonlySet<string> = new Set(Object.values(AUTO_RENTAL_LIFE_KEYS));
+const isRentalPreference = (v: string): v is RentalPreference => v === 'none' || v === 'opportunity' || v === 'property';
+
+/**
+ * Effective auto-rental control for a life. Preference/offset fall back to the seed's
+ * fixed profile (reported for preview before opt-in; mode stays 'off' until opted in
+ * with the module on). Mode derives from the global autoPlan setting via lifestyleAt.
+ */
+export function readAutoRentalState(s: LifeState): AutoRentalState {
+  const seeded = rentalProfile(s.seed);
+  const optedIn = s.flags[AUTO_RENTAL_FLAGS.version] === AUTO_RENTAL_POLICY_VERSION;
+  const prefFlag = s.flags[AUTO_RENTAL_FLAGS.preference];
+  const offsetFlag = s.flags[AUTO_RENTAL_FLAGS.reviewOffset];
+  const preference = optedIn && typeof prefFlag === 'string' && isRentalPreference(prefFlag) ? prefFlag : seeded.preference;
+  const reviewOffset = optedIn && typeof offsetFlag === 'number' && Number.isInteger(offsetFlag) && offsetFlag >= 0 && offsetFlag <= 4
+    ? offsetFlag : seeded.reviewOffset;
+  const moduleEnabled = optedIn && s.flags[AUTO_RENTAL_FLAGS.module] === true;
+  const lockedByPlayer = optedIn && s.flags[AUTO_RENTAL_FLAGS.manualLock] === true;
+  const globalAuto = lifestyleAt(s.actions, s.age).autoPlan === 'on';
+  return {
+    optedIn,
+    version: optedIn ? AUTO_RENTAL_POLICY_VERSION : null,
+    moduleEnabled,
+    preference,
+    preferenceOverride: optedIn && s.flags[AUTO_RENTAL_FLAGS.preferenceOverride] === true,
+    reviewOffset,
+    lockedByPlayer,
+    globalAuto,
+    mode: rentalControlMode({ globalAuto, moduleEnabled, lockedByPlayer }),
+  };
+}
+
 /** Player decisions are recorded actions applied between years → deterministic replay. */
 export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeState {
   const actions = [...s.actions, a];
@@ -770,6 +839,41 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
   }
   if (a.t === 'sell') { const b = sell(_data, s, a.id); return b ? { ...s, stats: b.stats, econ: { ...s.econ, cash: b.cash }, actions } : s; }
   if (a.t === 'life') {
+    if (AUTO_RENTAL_LIFE_KEY_VALUES.has(a.key)) {
+      // Auto-rental control: exact age/value validation; invalid actions are not recorded.
+      if (s.death || a.age !== s.age) return s;
+      const cur = readAutoRentalState(s);
+      const flags = { ...s.flags };
+      if (a.key === AUTO_RENTAL_LIFE_KEYS.optIn) {
+        if (a.value !== AUTO_RENTAL_OPT_IN_VALUE) return s;
+        if (!cur.optedIn) {
+          const seeded = rentalProfile(s.seed);
+          flags[AUTO_RENTAL_FLAGS.version] = AUTO_RENTAL_POLICY_VERSION;
+          flags[AUTO_RENTAL_FLAGS.module] = true;
+          flags[AUTO_RENTAL_FLAGS.preference] = seeded.preference;
+          flags[AUTO_RENTAL_FLAGS.reviewOffset] = seeded.reviewOffset;
+          delete flags[AUTO_RENTAL_FLAGS.manualLock];
+          delete flags[AUTO_RENTAL_FLAGS.preferenceOverride];
+        }
+        return { ...s, flags, actions };
+      }
+      if (!cur.optedIn) return s;
+      if (a.key === AUTO_RENTAL_LIFE_KEYS.module) {
+        if (a.value !== 'on' && a.value !== 'off') return s;
+        flags[AUTO_RENTAL_FLAGS.module] = a.value === 'on';
+      } else if (a.key === AUTO_RENTAL_LIFE_KEYS.preference) {
+        if (!isRentalPreference(a.value)) return s;
+        flags[AUTO_RENTAL_FLAGS.preference] = a.value;
+        flags[AUTO_RENTAL_FLAGS.preferenceOverride] = true;
+      } else if (a.key === AUTO_RENTAL_LIFE_KEYS.manualLock) {
+        if (a.value !== 'on') return s;
+        flags[AUTO_RENTAL_FLAGS.manualLock] = true;
+      } else { // handBack: only clears the lock; enables nothing and trades nothing
+        if (a.value !== 'on') return s;
+        delete flags[AUTO_RENTAL_FLAGS.manualLock];
+      }
+      return { ...s, flags, actions };
+    }
     const def = LIFESTYLE.find((l) => l.key === a.key);
     const routine = a.key.startsWith('rt:');
     const planKey = ['autoPlan', 'autoCareer', 'autoInvest', 'autoLifestyle', 'autoHouse', 'autoJobAuto', 'autoInvestManual'].includes(a.key);
@@ -795,13 +899,18 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
     if (!q.ok) return s;
     const rental: Rental = { country: s.cur, value: q.price, boughtYear: s.born.year + s.age, grossRent: q.price * RENTAL.grossYield,
       balance: q.loan, rate: q.rate, payment: q.pmt, termLeft: a.term, missed: 0, vacant: false };
-    return { ...s, rental, econ: { ...s.econ, cash: q.cashAfter }, actions,
+    // Successful manual trade after explicit opt-in takes the manual lock (even if the
+    // module/global switch is off). Before opt-in the result stays legacy-exact: the
+    // recorded buyRental action alone lets a later annual pass detect the same-age trade.
+    const flags = readAutoRentalState(s).optedIn ? { ...s.flags, [AUTO_RENTAL_FLAGS.manualLock]: true } : s.flags;
+    return { ...s, rental, flags, econ: { ...s.econ, cash: q.cashAfter }, actions,
       events: [...s.events, { age: s.age, id: 'rentalBought', vars: { amount: Math.round(q.down) } }] };
   }
   if (a.t === 'sellRental') {
     if (a.age !== s.age || !s.rental || s.death) return s;
     const amount = rentalSale(s.rental);
-    const next = { ...s, econ: { ...s.econ, cash: s.econ.cash + Math.max(0, amount) },
+    const flags = readAutoRentalState(s).optedIn ? { ...s.flags, [AUTO_RENTAL_FLAGS.manualLock]: true } : s.flags;
+    const next = { ...s, flags, econ: { ...s.econ, cash: s.econ.cash + Math.max(0, amount) },
       credit: { ...s.credit, unsecuredDebt: s.credit.unsecuredDebt + Math.max(0, -amount) }, actions,
       events: [...s.events, { age: s.age, id: 'rentalSold', vars: { amount: Math.round(amount) } }] };
     delete next.rental;
