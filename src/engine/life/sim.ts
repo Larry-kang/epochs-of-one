@@ -14,11 +14,11 @@ import { PARAMS } from '../params.ts';
 import { emptyCredit, emptyPortfolio, settleCash } from '../finance/types.ts';
 import type { HousingPension, MarketsData } from '../finance/marketData.ts';
 import { available, type InvestAsset } from '../finance/access.ts';
-import { yearReturns, sigmaOf, lendingRate } from '../finance/returns.ts';
-import { marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
+import { yearReturns, sigmaOf, lendingRate, type PriceAsset } from '../finance/returns.ts';
+import { capRentalReservePurchases, marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
 import { autoInvestTarget } from '../finance/autoInvest.ts';
 import { autoProfile, decideAutoJobOffer, planAutoCareer, planAutoHousing, planAutoInvestment, planAutoLifestyle, planAutoLivingStandard, type AutoJobOffer, type AutoRoutineSetting } from './autoPlan.ts';
-import { AUTO_RENTAL_POLICY_VERSION, chooseAutoRental, evaluateRentalStressSale, rentalControlMode, rentalProfile, type RentalControlMode, type RentalPreference } from './autoRental.ts';
+import { AUTO_RENTAL_POLICY_VERSION, chooseAutoRental, evaluateRentalStressSale, nextFutureRentalReviewAge, rentalControlMode, rentalProfile, rentalReserveAfterDecision, type RentalControlMode, type RentalPreference } from './autoRental.ts';
 import { clampStat, type Action, type House, type LifeState, type YearRow } from './state.ts';
 import type { PersonalLoan } from '../finance/types.ts';
 import { pmt, creditRule, annuityPayout, houseReturn, pensionFor } from '../finance/credit.ts';
@@ -603,6 +603,10 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   // ---- Auto rental at year-end (Task 2b): after settlement / lifestyle / self-home,
   // before finance investment. Only an explicitly opted-in life in active rental mode
   // trades; opted-in lives also get diagnostic flags (no event) explaining a hold.
+  // Task 3: the reserve target recomputed from this post-trade state below (0 unless the
+  // rental mode is active) is consumed only by the NEW auto-invest plan further down.
+  let rentalReserveTarget = 0;
+  let rentalReserveActive = false;
   {
     const rentalSnap: LifeState = {
       ...s, flags, career, family, stats, house, rental, loans, credit, portfolio,
@@ -648,7 +652,6 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       let diagAction = 'hold';
       let diagReason: string;
       let diagTerm: number;
-      let diagNextReviewAge = -1;
       let diagPrice: number;
       let diagDown = 0;
       let diagCashAfter = cash;
@@ -672,6 +675,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
           if (amount >= 0) cash += amount; else credit.unsecuredDebt += -amount;
           rental = undefined;
           flags[AUTO_RENTAL_YEAR_END_FLAGS.lastSaleAge] = age;
+          lastSaleAge = age;
           emit('autoRentalSell', { amount: Math.round(amount), price: Math.round(salePrice), term: saleTerm, cash: Math.round(cash), reason: stress.reason });
           diagAction = 'sell';
           diagCashAfter = cash;
@@ -690,7 +694,6 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
           mode: autoRental.mode, reviewOffset: autoRental.reviewOffset,
         });
         diagReason = decision.reason;
-        diagNextReviewAge = decision.nextReviewAge ?? -1;
         diagTerm = decision.term ?? -1;
         const preferredIsCash = risk === 'low';
         const diagQuote = decision.term !== null
@@ -720,6 +723,40 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
           }
         }
       }
+      // Task 3 reserve floor, recomputed from the post-decision state (cash/house/debt/rental
+      // after any buy or stress sale this year; self-home already settled above). Holding B
+      // uses the current rental value and its next payment; the prospect floor uses current
+      // cash only (T <= cash + 2*S) at the next future eligible window. Inactive unless the
+      // rental mode is auto; the amount only ever caps NEW purchases below (no extra sales).
+      const reserveSnap: LifeState = {
+        ...rentalSnap, rental, house, loans, credit, portfolio, flags,
+        econ: { ...s.econ, cash, incomeReal: inc, employed, retired },
+      };
+      const reserveQuoteContext = { consumption: actualCons, existingService: nonRentalSvc, workingIncome: grossWorkIncome };
+      const policyUnsecuredAfter = credit.unsecuredDebt + activeLoanBalances;
+      const reserveAfter = rentalReserveAfterDecision({
+        age, retireAge, employed, retired, grossWorkIncome, afterTaxWorkIncome, actualCons, nonRentalSvc,
+        cash, netWorth: cash + investedNow + (house ? house.value - house.balance : 0)
+          + (rental ? rental.value - rental.balance : 0) - policyUnsecuredAfter,
+        unsecuredDebt: policyUnsecuredAfter, dueMissed,
+        creditFrozen: (credit.frozenUntil ?? 0) > calYear, sameAgeTrade,
+        ...(lastSaleAge !== undefined ? { lastSaleAge } : {}),
+        seed: s.seed, preference: autoRental.preference, risk: profile?.risk ?? 'medium',
+        quote0: rentalQuote(data, reserveSnap, 0, reserveQuoteContext),
+        quote30: rentalQuote(data, reserveSnap, 30, reserveQuoteContext),
+        mode: autoRental.mode, reviewOffset: autoRental.reviewOffset,
+        hasRental: !!rental, rentalValue: rental?.value,
+        nextRentalPayment: rental ? rentalPayment(rental) : 0,
+      });
+      rentalReserveTarget = reserveAfter.active ? reserveAfter.target : 0;
+      rentalReserveActive = reserveAfter.active;
+      // diagNextReviewAge = next FUTURE eligible buy window after this year’s completed
+      // decision, or -1 when a rental is held / no such window exists. It is deliberately
+      // distinct from diagReason (this year’s decision reason above).
+      const diagNextReviewAge = rental ? -1 : (nextFutureRentalReviewAge({
+        age, retireAge, reviewOffset: autoRental.reviewOffset,
+        ...(lastSaleAge !== undefined ? { lastSaleAge } : {}),
+      }) ?? -1);
       const finiteOr0 = (v: number) => (Number.isFinite(v) ? v : 0);
       flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReason] = diagReason;
       flags[AUTO_RENTAL_YEAR_END_FLAGS.diagMode] = autoRental.mode;
@@ -731,6 +768,11 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       flags[AUTO_RENTAL_YEAR_END_FLAGS.diagCashAfter] = finiteOr0(diagCashAfter);
       flags[AUTO_RENTAL_YEAR_END_FLAGS.diagExpectedCF] = finiteOr0(diagExpectedCF);
       flags[AUTO_RENTAL_YEAR_END_FLAGS.diagStressBuffer] = finiteOr0(diagStressBuffer);
+      // Task 3 research diagnostics (opted-in lives only; withheld is updated by the
+      // investment step below when the cap actually forgoes a purchase this year).
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReserveTarget] = rentalReserveActive ? finiteOr0(rentalReserveTarget) : 0;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReserveReason] = reserveAfter.reason;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReserveWithheld] = 0;
     }
   }
   // Existing lives retain the legacy investment policy unless the new mode is explicitly enabled.
@@ -739,6 +781,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   if (m && (active || classicInv || newInv) && !dies) {
     const canBuy = (a: InvestAsset) => available(m, a, s.cur, calYear, age, { levBase: portfolio.levBase, cooldownUntil: portfolio.cooldownUntil, frozenUntil: credit.frozenUntil }).ok;
     let skipTrade = false;
+    let newAutoPlan = false; // Task 3: only a fresh NEW auto plan may be reserve-capped below
     if (classicInv) portfolio = { ...portfolio, rebalance: true, target: autoInvestTarget({ cash, invested: investedValue(portfolio), consumption: cons, age, debt: credit.unsecuredDebt, canBuy }) };
     if (newInv && profile) {
       const plan = planAutoInvestment({
@@ -756,6 +799,7 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
           emit('autoInvestPause');
         }
       } else {
+        newAutoPlan = true;
         portfolio = { ...portfolio, rebalance: true, target: plan.target };
         const riskPct = Math.round(plan.riskShare * 100);
         const safePct = Math.max(0, 100 - riskPct);
@@ -770,8 +814,36 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       portfolio = { ...portfolio, target: {}, rebalance: false };
     }
     if (!skipTrade) {
+      const prevPortfolio = portfolio;
+      const cashBeforeRebalance = cash;
       const rb = rebalanceStep(portfolio, cash, canBuy);
       portfolio = rb.p; cash = rb.cash;
+      // Task 3: cap ONLY this year’s fresh NEW auto plan, only when an active rental
+      // reserve was recomputed after the rental/self-home trades above. The normal
+      // rebalance (baseline) has already run — mandatory sales stay exactly as planned;
+      // the helper may only forgo discretionary incremental purchases, never sell extra,
+      // never touch frozen sleeves or leverage. Skipped entirely on a cash deficit /
+      // forced liquidity, when a leveraged position remains, for manual/classic/paused
+      // plans (newAutoPlan false), and when the rental reserve is inactive.
+      if (newAutoPlan && rentalReserveActive && rentalReserveTarget > 0) {
+        const forcedLiquidity = cashBeforeRebalance < 0
+          || rb.events.some((e) => e.id === 'forcedSale' || e.id === 'levClosed');
+        const hasLev = (prevPortfolio.lev && (prevPortfolio.lev.A !== 0 || prevPortfolio.lev.L !== 0))
+          || (portfolio.lev && (portfolio.lev.A !== 0 || portfolio.lev.L !== 0));
+        if (!forcedLiquidity && !hasLev) {
+          const frozenAssets = new Set<PriceAsset>(
+            (Object.keys(portfolio.target) as InvestAsset[])
+              .filter((a): a is PriceAsset => a !== 'levEq' && (portfolio.target[a] ?? 0) > 0 && !canBuy(a)),
+          );
+          const capped = capRentalReservePurchases({
+            prev: prevPortfolio, baseline: portfolio,
+            cashBefore: cashBeforeRebalance, cashAfter: rb.cash,
+            reserveTarget: rentalReserveTarget, frozenAssets,
+          });
+          portfolio = capped.p; cash = capped.cash;
+          flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReserveWithheld] = capped.withheld;
+        }
+      }
       for (const e of rb.events) emit(e.id, e.vars);
     }
   }
@@ -903,12 +975,19 @@ export const AUTO_RENTAL_YEAR_END_FLAGS = {
   diagMode: 'autoRentalDiagMode',
   diagAction: 'autoRentalDiagAction',
   diagTerm: 'autoRentalDiagTerm',
+  /** Next FUTURE eligible buy-review age after this year’s decision, or -1 when held/none. */
   diagNextReviewAge: 'autoRentalDiagNextReviewAge',
   diagPrice: 'autoRentalDiagPrice',
   diagDown: 'autoRentalDiagDown',
   diagCashAfter: 'autoRentalDiagCashAfter',
   diagExpectedCF: 'autoRentalDiagExpectedCF',
   diagStressBuffer: 'autoRentalDiagStressBuffer',
+  /** Task 3: active reserve cash floor (holding B / prospect T), 0 when inactive. */
+  diagReserveTarget: 'autoRentalDiagReserveTarget',
+  /** Task 3: reserve reason ('holding' | 'prospect' | floor/mode reason), distinct from diagReason. */
+  diagReserveReason: 'autoRentalDiagReserveReason',
+  /** Task 3: purchases foregone this year for the reserve and returned to cash. */
+  diagReserveWithheld: 'autoRentalDiagReserveWithheld',
 } as const;
 
 export interface AutoRentalState {

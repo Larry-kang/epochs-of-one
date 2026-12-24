@@ -170,7 +170,9 @@ describe('year-end auto buy (opt-in only)', () => {
       vars: { amount: Math.round(q0.down), price: Math.round(q0.price), term: 0, cash: Math.round(bought.econ.cash), reason: 'ok' },
     });
     expect(row.eventIds).toContain('autoRentalBuy');
-    expect(diag(bought)).toMatchObject({ reason: 'ok', mode: 'auto', action: 'buy', term: 0, nextReviewAge: s.age });
+    // Task 3: diagNextReviewAge is the next FUTURE eligible window after this year’s
+    // completed decision; a just-bought (held) rental reports -1 (none), not s.age.
+    expect(diag(bought)).toMatchObject({ reason: 'ok', mode: 'auto', action: 'buy', term: 0, nextReviewAge: -1 });
     expect(diag(bought).price).toBeCloseTo(q0.price, 6);
     expect(diag(bought).down).toBeCloseTo(q0.down, 6);
     expect(readAutoRentalState(bought)).toMatchObject({ optedIn: true, mode: 'auto', lockedByPlayer: false });
@@ -280,7 +282,8 @@ describe('toggles, preference and window diagnostics (no events for holds)', () 
     const s = readyAuto();
     const none = advanceYear(data, setPreference(s, 'none'));
     expect(none.rental).toBeUndefined();
-    expect(diag(none)).toMatchObject({ reason: 'noPreference', action: 'hold', nextReviewAge: s.age });
+    // Task 3: current-year reason is noPreference; next opportunity is the future window.
+    expect(diag(none)).toMatchObject({ reason: 'noPreference', action: 'hold', nextReviewAge: s.age + 5 });
     expect(autoEvents(none, 'autoRentalBuy')).toHaveLength(0);
 
     const rolled = advanceYear(data, setPreference(s, 'opportunity'));

@@ -241,6 +241,30 @@ export function nextRentalReviewAge(x: { age: number; retireAge: number; reviewO
   return first < x.retireAge - AUTO_RENTAL_POLICY.retireBufferYears ? first : null;
 }
 
+/**
+ * Smallest review age strictly after `age` (the current year’s review, if any, is already
+ * completed), at/after buy age and before retireAge-5, skipping windows still inside the
+ * 3-year sale cooldown. This is the “next opportunity” age for UI/diagnostics and for the
+ * prospect reserve floor; `nextRentalReviewAge` above keeps the inclusive Task-1 meaning.
+ */
+export function nextFutureRentalReviewAge(x: {
+  age: number; retireAge: number; reviewOffset: number; lastSaleAge?: number;
+}): number | null {
+  if (!Number.isInteger(x.age) || !isFiniteNumber(x.retireAge)
+    || !Number.isInteger(x.reviewOffset) || x.reviewOffset < 0 || x.reviewOffset > 4) return null;
+  if (x.lastSaleAge !== undefined
+    && (!Number.isInteger(x.lastSaleAge) || x.lastSaleAge < 0 || x.lastSaleAge > x.age)) return null;
+  const limit = x.retireAge - AUTO_RENTAL_POLICY.retireBufferYears;
+  const start = Math.max(x.age + 1, AUTO_RENTAL_POLICY.minBuyAge);
+  const delta = ((x.reviewOffset - start) % 5 + 5) % 5;
+  let candidate = start + delta;
+  while (candidate < limit) {
+    if (x.lastSaleAge === undefined || candidate - x.lastSaleAge >= AUTO_RENTAL_POLICY.cooldownYears) return candidate;
+    candidate += 5;
+  }
+  return null;
+}
+
 export type RentalDecisionReason = RentalGateReason
   | 'optedOut' | 'paused' | 'manualLocked' | 'noPreference' | 'outsideReviewWindow' | 'preferenceRoll';
 
@@ -415,6 +439,97 @@ export function rentalReserveFloor(x: RentalReserveFloorInput): RentalReserveFlo
   }
   if (!le(best.T, x.cash + AUTO_RENTAL_POLICY.reserveSurplusYears * surplus)) return decided(false, 'infeasible');
   return decided(true, 'ok');
+}
+
+export interface RentalReserveAfterDecisionInput extends AutoRentalInput {
+  /** Rental held after this year’s rental decision (bought, retained, or pre-owned). */
+  hasRental?: boolean;
+  /** Current (post-settlement / purchase-price) value of the held rental. */
+  rentalValue?: number;
+  /** Next year’s rental payment for the held rental (0 for a cash purchase). */
+  nextRentalPayment?: number;
+}
+
+export type RentalReserveAfterDecisionReason = 'holding' | 'prospect' | 'invalidData'
+  | 'optedOut' | 'paused' | 'manualLocked' | 'notProperty' | 'ineligible' | 'outsideWindow' | 'infeasible';
+
+export interface RentalReserveAfterDecision {
+  active: boolean;
+  reason: RentalReserveAfterDecisionReason;
+  /** Cash floor to preserve: B when holding, minimum structural T when a property prospect is active, else 0. */
+  target: number;
+  candidateTarget: number | null;
+  term: RentalTerm | null;
+  /** Next future eligible review age strictly after the current year, or null. */
+  nextReviewAge: number | null;
+  surplus: number;
+  source: 'holding' | 'prospect';
+}
+
+/**
+ * Task-3 reserve target, evaluated AFTER the year’s rental decision with post-trade cash:
+ * - Holding: B = actualCons + nonRentalSvc + value*(upkeep+bigRepair) + next rental payment.
+ * - Prospect (no rental): only property preference; the floor is evaluated at the next
+ *   future eligible review window (strictly after a completed review, cooldown/buy-age
+ *   resolved at that window) and must be feasible with current cash alone: T <= cash + 2*S.
+ *   Stock wealth inside netWorth never enters feasibility. Inactive in every non-auto mode.
+ */
+export function rentalReserveAfterDecision(x: RentalReserveAfterDecisionInput): RentalReserveAfterDecision {
+  const profile = rentalProfile(x.seed);
+  const preference = x.preference ?? profile.preference;
+  const reviewOffset = x.reviewOffset ?? profile.reviewOffset;
+  const mode = resolvedMode(x);
+  const surplus = Math.max(0, x.afterTaxWorkIncome - x.actualCons - x.nonRentalSvc);
+  const nextReviewAge = nextFutureRentalReviewAge({
+    age: x.age, retireAge: x.retireAge, reviewOffset,
+    ...(x.lastSaleAge !== undefined ? { lastSaleAge: x.lastSaleAge } : {}),
+  });
+  const evaluations = {
+    cash: evaluateRentalCandidate(x, x.quote0),
+    loan: evaluateRentalCandidate(x, x.quote30),
+  };
+  const structuralNow = [evaluations.cash, evaluations.loan]
+    .filter((e) => e.structuralEligible && isFiniteNumber(e.T));
+  const bestNow = structuralNow.length
+    ? structuralNow.reduce((a, b) => (b.T < a.T ? b : a)) : null;
+  const source = x.hasRental ? 'holding' as const : 'prospect' as const;
+  const decided = (active: boolean, reason: RentalReserveAfterDecisionReason,
+    target: number, candidateTarget: number | null, term: RentalTerm | null): RentalReserveAfterDecision =>
+    ({ active, reason, target: active ? target : 0, candidateTarget, term, nextReviewAge, surplus, source });
+
+  if (mode !== 'auto') {
+    return decided(false, MODE_REASON[mode], 0, bestNow ? bestNow.T : null, bestNow ? bestNow.term : null);
+  }
+  const preferenceValid = preference === 'none' || preference === 'opportunity' || preference === 'property';
+  const offsetValid = Number.isInteger(reviewOffset) && reviewOffset >= 0 && reviewOffset <= 4;
+  if (!preferenceValid || !offsetValid) return decided(false, 'invalidData', 0, null, null);
+
+  if (x.hasRental) {
+    const nums = [x.actualCons, x.nonRentalSvc, x.rentalValue, x.nextRentalPayment];
+    if (!nums.every((v) => v !== undefined && isFiniteNumber(v)) || x.actualCons < 0 || x.nonRentalSvc < 0
+      || (x.rentalValue ?? -1) < 0 || (x.nextRentalPayment ?? -1) < 0) {
+      return decided(false, 'invalidData', 0, null, null);
+    }
+    const buffer = x.actualCons + x.nonRentalSvc
+      + (x.rentalValue ?? 0) * (RENTAL.upkeep + RENTAL.bigRepair) + (x.nextRentalPayment ?? 0);
+    return decided(true, 'holding', buffer, buffer, null);
+  }
+
+  if (preference !== 'property') {
+    return decided(false, 'notProperty', 0, bestNow ? bestNow.T : null, bestNow ? bestNow.term : null);
+  }
+  if (nextReviewAge === null || nextReviewAge - x.age > AUTO_RENTAL_POLICY.reserveWindowYears) {
+    return decided(false, 'outsideWindow', 0, bestNow ? bestNow.T : null, bestNow ? bestNow.term : null);
+  }
+  // Evaluate structural gates at the future window age (buy-age/cooldown resolved there);
+  // every other input — crucially current cash for T <= cash + 2*S — stays the post-trade snapshot.
+  const futureFloor = rentalReserveFloor({ ...x, age: nextReviewAge, sameAgeTrade: false, hasRental: false });
+  if (!futureFloor.active) {
+    const reason = futureFloor.reason === 'owned' ? 'ineligible'
+      : futureFloor.reason === 'ok' ? 'prospect' : futureFloor.reason;
+    return decided(false, reason, 0, futureFloor.candidateTarget, futureFloor.term);
+  }
+  return decided(true, 'prospect', futureFloor.target, futureFloor.candidateTarget, futureFloor.term);
 }
 
 export interface RentalAllocationCapInput {
