@@ -59,12 +59,12 @@ describe('rental control state', () => {
     expect(rentalControlMode({ globalAuto: true, moduleEnabled: false, lockedByPlayer: false })).toBe('off');
     expect(rentalControlMode({ globalAuto: false, moduleEnabled: false, lockedByPlayer: true })).toBe('manual');
   });
-  it('transitions preserve preference/offset and only lock on successful manual trades when enabled', () => {
+  it('transitions preserve preference/offset and lock on successful manual trades even when disabled', () => {
     const s0 = { moduleEnabled: true, lockedByPlayer: false, preference: 'property' as const, reviewOffset: 2 };
     expect(nextRentalControlState(s0, 'lockByPlayer').lockedByPlayer).toBe(true);
     expect(nextRentalControlState({ ...s0, lockedByPlayer: true }, 'handBack')).toEqual(s0);
     expect(nextRentalControlState(s0, 'manualTradeSucceeded').lockedByPlayer).toBe(true);
-    expect(nextRentalControlState({ ...s0, moduleEnabled: false }, 'manualTradeSucceeded').lockedByPlayer).toBe(false);
+    expect(nextRentalControlState({ ...s0, moduleEnabled: false }, 'manualTradeSucceeded').lockedByPlayer).toBe(true);
     const disabled = nextRentalControlState({ ...s0, lockedByPlayer: true }, 'disableModule');
     expect(disabled).toEqual({ moduleEnabled: false, lockedByPlayer: true, preference: 'property', reviewOffset: 2 });
     expect(nextRentalControlState({ ...s0, lockedByPlayer: true }, 'enableModule').lockedByPlayer).toBe(true);

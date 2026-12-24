@@ -18,7 +18,7 @@ import { yearReturns, sigmaOf, lendingRate } from '../finance/returns.ts';
 import { marketStep, rebalanceStep, investedValue, type Portfolio } from '../finance/portfolio.ts';
 import { autoInvestTarget } from '../finance/autoInvest.ts';
 import { autoProfile, decideAutoJobOffer, planAutoCareer, planAutoHousing, planAutoInvestment, planAutoLifestyle, planAutoLivingStandard, type AutoJobOffer, type AutoRoutineSetting } from './autoPlan.ts';
-import { AUTO_RENTAL_POLICY_VERSION, rentalControlMode, rentalProfile, type RentalControlMode, type RentalPreference } from './autoRental.ts';
+import { AUTO_RENTAL_POLICY_VERSION, chooseAutoRental, evaluateRentalStressSale, rentalControlMode, rentalProfile, type RentalControlMode, type RentalPreference } from './autoRental.ts';
 import { clampStat, type Action, type House, type LifeState, type YearRow } from './state.ts';
 import type { PersonalLoan } from '../finance/types.ts';
 import { pmt, creditRule, annuityPayout, houseReturn, pensionFor } from '../finance/credit.ts';
@@ -511,6 +511,9 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
         if (amount >= 0) cash += amount;
         else credit.unsecuredDebt += -amount;
         emit('rentalForeclosure', { amount: Math.round(amount) });
+        // Cooldown bookkeeping for opted-in lives only (any mode, incl. paused);
+        // unopted legacy writes no new flag — later opt-in recovers it from events.
+        if (flags[AUTO_RENTAL_FLAGS.version] === AUTO_RENTAL_POLICY_VERSION) flags[AUTO_RENTAL_YEAR_END_FLAGS.lastSaleAge] = age;
         freeze(); credit.defaults += 1; rental = undefined;
       }
     } else if (du.kind === 'loan') {
@@ -597,6 +600,139 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
       emit('autoHouseSell', { amount: Math.round(proceeds) });
     }
   }
+  // ---- Auto rental at year-end (Task 2b): after settlement / lifestyle / self-home,
+  // before finance investment. Only an explicitly opted-in life in active rental mode
+  // trades; opted-in lives also get diagnostic flags (no event) explaining a hold.
+  {
+    const rentalSnap: LifeState = {
+      ...s, flags, career, family, stats, house, rental, loans, credit, portfolio,
+      econ: { ...s.econ, cash, incomeReal: inc, employed, retired },
+    };
+    const autoRental = readAutoRentalState(rentalSnap);
+    if (autoRental.optedIn && independent && !dies) {
+      const foreclosedThisAge = evs.some((e) => e.age === age && e.id === 'rentalForeclosure');
+      // Only successful trades are recorded in actions, so presence = a valid same-age trade
+      // (including one made before opt-in earlier this year).
+      const sameAgeTrade = foreclosedThisAge
+        || s.actions.some((a) => 'age' in a && a.age === age && (a.t === 'buyRental' || a.t === 'sellRental'));
+      let lastSaleAge: number | undefined;
+      const flagSaleAge = flags[AUTO_RENTAL_YEAR_END_FLAGS.lastSaleAge];
+      if (typeof flagSaleAge === 'number' && Number.isInteger(flagSaleAge) && flagSaleAge >= 0 && flagSaleAge <= age) lastSaleAge = flagSaleAge;
+      for (const e of evs) {
+        if (e.age <= age && (e.id === 'rentalSold' || e.id === 'rentalForeclosure' || e.id === 'autoRentalSell')) {
+          lastSaleAge = lastSaleAge === undefined ? e.age : Math.max(lastSaleAge, e.age);
+        }
+      }
+      // Next year's non-rental debt service from post-settlement balances / remaining terms
+      // (never this year's totalDue, which included the rental payment just settled).
+      const mortgageRate = lr.i + PARAMS.mortgageSpread.value;
+      const nonRentalSvc = (house && house.balance > 0 ? pmt(house.balance, mortgageRate, Math.max(1, house.termLeft)) : 0)
+        + loans.filter((l) => l.status === 'active').reduce((sum, l) => {
+          if (l.balance <= 0) return sum;
+          const remainingNext = Math.max(1, l.termYears - ((calYear + 1) - l.startYear));
+          return sum + pmt(l.balance, Number.isFinite(l.rate) ? l.rate : mortgageRate, remainingNext);
+        }, 0);
+      const investedNow = investedValue(portfolio);
+      const activeLoanBalances = loans.filter((l) => l.status === 'active').reduce((sum, l) => sum + l.balance, 0);
+      // Combined unsecured debt (written-off + active loans), subtracted exactly once in net worth.
+      const policyUnsecuredDebt = credit.unsecuredDebt + activeLoanBalances;
+      const netWorthNow = cash + investedNow
+        + (house ? house.value - house.balance : 0) + (rental ? rental.value - rental.balance : 0)
+        - policyUnsecuredDebt;
+      // Recurring work income: this year's income less pension/annuity, capped by a positive
+      // verified last wage; after-tax proxy subtracts this year's tax. (frac === 1: !dies here.)
+      const rawGross = inc - pension - s.econ.annuity;
+      const grossWorkIncome = Number.isFinite(career.lastWage) && career.lastWage > 0
+        ? Math.max(0, Math.min(rawGross, career.lastWage)) : 0;
+      const afterTaxWorkIncome = Math.max(0, grossWorkIncome - taxF);
+      let diagAction = 'hold';
+      let diagReason: string;
+      let diagTerm: number;
+      let diagNextReviewAge = -1;
+      let diagPrice: number;
+      let diagDown = 0;
+      let diagCashAfter = cash;
+      let diagExpectedCF: number;
+      let diagStressBuffer: number;
+      if (rental) {
+        const stress = evaluateRentalStressSale({
+          mode: autoRental.mode, sameAgeTrade, alreadyForeclosed: foreclosedThisAge,
+          cash, liquidInvestments: investedNow, actualCons, nonRentalSvc,
+          rentalValue: rental.value, rentalBalance: rental.balance,
+        });
+        diagReason = stress.reason;
+        diagTerm = rental.termLeft;
+        diagPrice = rental.value;
+        diagExpectedCF = rental.lastCashflow ?? 0;
+        diagStressBuffer = stress.threshold;
+        if (stress.sell) {
+          const amount = rentalSale(rental);
+          const salePrice = rental.value;
+          const saleTerm = rental.termLeft;
+          if (amount >= 0) cash += amount; else credit.unsecuredDebt += -amount;
+          rental = undefined;
+          flags[AUTO_RENTAL_YEAR_END_FLAGS.lastSaleAge] = age;
+          emit('autoRentalSell', { amount: Math.round(amount), price: Math.round(salePrice), term: saleTerm, cash: Math.round(cash), reason: stress.reason });
+          diagAction = 'sell';
+          diagCashAfter = cash;
+        }
+      } else {
+        const quoteContext = { consumption: actualCons, existingService: nonRentalSvc, workingIncome: grossWorkIncome };
+        const quote0 = rentalQuote(data, rentalSnap, 0, quoteContext);
+        const quote30 = rentalQuote(data, rentalSnap, 30, quoteContext);
+        const risk = profile?.risk ?? 'medium';
+        const decision = chooseAutoRental({
+          age, retireAge, employed, retired, grossWorkIncome, afterTaxWorkIncome, actualCons, nonRentalSvc,
+          cash, netWorth: netWorthNow, unsecuredDebt: policyUnsecuredDebt, dueMissed,
+          creditFrozen: (credit.frozenUntil ?? 0) > calYear, sameAgeTrade,
+          ...(lastSaleAge !== undefined ? { lastSaleAge } : {}),
+          seed: s.seed, preference: autoRental.preference, risk, quote0, quote30,
+          mode: autoRental.mode, reviewOffset: autoRental.reviewOffset,
+        });
+        diagReason = decision.reason;
+        diagNextReviewAge = decision.nextReviewAge ?? -1;
+        diagTerm = decision.term ?? -1;
+        const preferredIsCash = risk === 'low';
+        const diagQuote = decision.term !== null
+          ? (decision.term === 0 ? quote0 : quote30)
+          : (preferredIsCash ? quote0 : quote30);
+        const diagEval = decision.term !== null
+          ? (decision.term === 0 ? decision.evaluations.cash : decision.evaluations.loan)
+          : (preferredIsCash ? decision.evaluations.cash : decision.evaluations.loan);
+        diagPrice = diagQuote.price;
+        diagDown = diagQuote.down;
+        diagCashAfter = cash - diagQuote.down;
+        diagExpectedCF = diagEval.expectedCF;
+        diagStressBuffer = diagEval.stressBuffer;
+        if (decision.action === 'buy' && decision.term !== null) {
+          const q = decision.term === 0 ? quote0 : quote30;
+          if (q.ok && cash >= q.down) {
+            // Identical ledger to a manual buyRental; boughtYear is this calYear and the
+            // rental settlement above already ran, so first rent/repair is next year.
+            rental = {
+              country: s.cur, value: q.price, boughtYear: calYear, grossRent: q.price * RENTAL.grossYield,
+              balance: q.loan, rate: q.rate, payment: q.pmt, termLeft: decision.term, missed: 0, vacant: false,
+            };
+            cash -= q.down;
+            emit('autoRentalBuy', { amount: Math.round(q.down), price: Math.round(q.price), term: decision.term, cash: Math.round(cash), reason: decision.reason });
+            diagAction = 'buy';
+            diagCashAfter = cash;
+          }
+        }
+      }
+      const finiteOr0 = (v: number) => (Number.isFinite(v) ? v : 0);
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagReason] = diagReason;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagMode] = autoRental.mode;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagAction] = diagAction;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagTerm] = diagTerm;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagNextReviewAge] = diagNextReviewAge;
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagPrice] = finiteOr0(diagPrice);
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagDown] = finiteOr0(diagDown);
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagCashAfter] = finiteOr0(diagCashAfter);
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagExpectedCF] = finiteOr0(diagExpectedCF);
+      flags[AUTO_RENTAL_YEAR_END_FLAGS.diagStressBuffer] = finiteOr0(diagStressBuffer);
+    }
+  }
   // Existing lives retain the legacy investment policy unless the new mode is explicitly enabled.
   const classicInv = !upgradedAuto && ls.auto === 'on' && independent && !s.actions.some((a) => a.t === 'alloc');
   const newInv = upgradedAuto && !!profile && independent && ls.autoInvest !== 'off' && !flags.autoInvestManual;
@@ -645,7 +781,8 @@ export function advanceYear(data: DataBundle, s: LifeState, events?: EventSystem
   const debt = loans.reduce((a, l) => a + (l.status === 'active' ? l.balance : 0), 0) + credit.unsecuredDebt;
   const row: YearRow = { age, calYear, income: inc, consumption: actualCons, cash, invested, houseEquity, debt, netWorth: cash + invested + houseEquity - debt + rentalEquity, pension: pension * frac,
     debtService: totalDue * frac, unemployed, inLabor, inflation: pi, est: [...new Set(est)], stats: { ...stats }, eventIds, tax: taxF, rent: rent * frac, studying,
-    ...(hadRental ? { rentalIncome: rentalRent, rentalCost, rentalCashflow: rentalRent - rentalCost - rentalPaid, rentalEquity } : {}) };
+    ...(hadRental ? { rentalIncome: rentalRent, rentalCost, rentalCashflow: rentalRent - rentalCost - rentalPaid, rentalEquity }
+      : rental ? { rentalEquity } : {}) };
   const next: LifeState = {
     ...s, phase: dies ? 'dead' : 'life', age: dies ? age : age + 1, stats: { health: clampStat(stats.health), happy: clampStat(stats.happy), smart: clampStat(stats.smart), social: clampStat(stats.social) },
     econ: { cash, incomeReal: inc, pct, employed: inLabor && !unemployed, earnSum, earnN, annuity: s.econ.annuity, retired: retired && !!data.hp },
@@ -733,7 +870,7 @@ export function runLife(data: DataBundle, cfg: LifeConfig, events?: EventSystem,
 }
 
 /**
- * Automatic-rental control (Issue #52, Task 2a only — no annual auto trades yet).
+ * Automatic-rental control (Issue #52, Task 2a actions + Task 2b year-end trades).
  * Opt-in is an explicit age-stamped life action; the generic global autoPlan switch
  * never enables it. Flags are rebuilt by replaying those actions through applyAction.
  */
@@ -754,6 +891,25 @@ export const AUTO_RENTAL_LIFE_KEYS = {
 } as const;
 /** The only accepted opt-in value: the explicit policy version being opted into. */
 export const AUTO_RENTAL_OPT_IN_VALUE = `v${AUTO_RENTAL_POLICY_VERSION}` as const;
+/**
+ * Year-end auto-rental bookkeeping flags (Task 2b). Written only for explicitly
+ * opted-in lives; the last-sale age is additionally recoverable from event history
+ * (rentalSold / rentalForeclosure / autoRentalSell) for sales made before opt-in.
+ * Diagnostic flags expose the latest year-end decision to the UI without an event.
+ */
+export const AUTO_RENTAL_YEAR_END_FLAGS = {
+  lastSaleAge: 'autoRentalLastSaleAge',
+  diagReason: 'autoRentalDiagReason',
+  diagMode: 'autoRentalDiagMode',
+  diagAction: 'autoRentalDiagAction',
+  diagTerm: 'autoRentalDiagTerm',
+  diagNextReviewAge: 'autoRentalDiagNextReviewAge',
+  diagPrice: 'autoRentalDiagPrice',
+  diagDown: 'autoRentalDiagDown',
+  diagCashAfter: 'autoRentalDiagCashAfter',
+  diagExpectedCF: 'autoRentalDiagExpectedCF',
+  diagStressBuffer: 'autoRentalDiagStressBuffer',
+} as const;
 
 export interface AutoRentalState {
   optedIn: boolean;
@@ -909,7 +1065,9 @@ export function applyAction(_data: DataBundle, s: LifeState, a: Action): LifeSta
   if (a.t === 'sellRental') {
     if (a.age !== s.age || !s.rental || s.death) return s;
     const amount = rentalSale(s.rental);
-    const flags = readAutoRentalState(s).optedIn ? { ...s.flags, [AUTO_RENTAL_FLAGS.manualLock]: true } : s.flags;
+    const flags = readAutoRentalState(s).optedIn
+      ? { ...s.flags, [AUTO_RENTAL_FLAGS.manualLock]: true, [AUTO_RENTAL_YEAR_END_FLAGS.lastSaleAge]: s.age }
+      : s.flags;
     const next = { ...s, flags, econ: { ...s.econ, cash: s.econ.cash + Math.max(0, amount) },
       credit: { ...s.credit, unsecuredDebt: s.credit.unsecuredDebt + Math.max(0, -amount) }, actions,
       events: [...s.events, { age: s.age, id: 'rentalSold', vars: { amount: Math.round(amount) } }] };
@@ -955,7 +1113,18 @@ function rentalPayment(r: Rental | undefined): number {
   return r.termLeft <= 1 ? r.balance * (1 + r.rate) : r.payment;
 }
 
-export function rentalQuote(data: DataBundle, s: LifeState, term: RentalTerm = 30) {
+/**
+ * Optional year-end context for rentalQuote: current-year actual consumption,
+ * next existing (non-rental) debt service, and verified working income.
+ * Omitted entirely (the manual UI path) the quote is exactly the legacy behaviour.
+ */
+export interface RentalQuoteOverride {
+  consumption?: number;
+  existingService?: number;
+  workingIncome?: number;
+}
+
+export function rentalQuote(data: DataBundle, s: LifeState, term: RentalTerm = 30, override?: RentalQuoteOverride) {
   const year = s.born.year + s.age;
   const q = decisionQuote(data, s);
   const price = q.house.price;
@@ -966,12 +1135,14 @@ export function rentalQuote(data: DataBundle, s: LifeState, term: RentalTerm = 3
   const operatingCost = price * RENTAL.upkeep;
   // Baseline quote is an illustrative 11 months. Stress pairs a full vacancy with one big repair.
   const gross = price * RENTAL.grossYield * 11 / 12;
-  const existing = s.loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.pmt, 0)
-    + (s.house && s.house.balance > 0 ? pmt(s.house.balance, q.house.rate, s.house.termLeft) : 0);
-  const consumption = s.years.at(-1)?.consumption ?? 0;
+  const existing = override?.existingService ?? (s.loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.pmt, 0)
+    + (s.house && s.house.balance > 0 ? pmt(s.house.balance, q.house.rate, s.house.termLeft) : 0));
+  const consumption = override?.consumption ?? s.years.at(-1)?.consumption ?? 0;
   const reserve = Math.max(0, consumption + existing + payment) * RENTAL.reserveFraction;
   const cashAfter = s.econ.cash - down;
-  const income = Math.max(0, s.econ.incomeReal - s.econ.annuity);
+  const income = override?.workingIncome !== undefined
+    ? Math.max(0, override.workingIncome)
+    : Math.max(0, s.econ.incomeReal - s.econ.annuity);
   const why = s.death ? 'closed' : !data.hp ? 'nodata' : s.age < 18 || (term && s.age < PARAMS.creditMinAge.value) ? 'age'
     : s.rental ? 'owned' : term && (s.credit.frozenUntil ?? 0) > year ? 'frozen'
     : term && (!s.econ.employed || income <= 0) ? 'noincome' : cashAfter < 0 ? 'nodown'

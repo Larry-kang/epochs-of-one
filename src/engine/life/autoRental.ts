@@ -80,7 +80,7 @@ export type RentalControlEvent = 'enableModule' | 'disableModule' | 'lockByPlaye
 /**
  * Pure control transitions. Handback only clears the lock (no immediate trade and it
  * does not enable the module/global switch). A successful manual trade locks only
- * when the module was enabled; failed/cancelled trades never reach this helper.
+ * for opted-in lives (including when the module is disabled); legacy lives and failed/cancelled trades never reach this helper.
  * Preference, offset and lock survive enable/disable of either switch.
  */
 export function nextRentalControlState(state: RentalControlState, event: RentalControlEvent): RentalControlState {
@@ -89,7 +89,7 @@ export function nextRentalControlState(state: RentalControlState, event: RentalC
     case 'disableModule': return { ...state, moduleEnabled: false };
     case 'lockByPlayer': return { ...state, lockedByPlayer: true };
     case 'handBack': return { ...state, lockedByPlayer: false };
-    case 'manualTradeSucceeded': return state.moduleEnabled ? { ...state, lockedByPlayer: true } : { ...state };
+    case 'manualTradeSucceeded': return { ...state, lockedByPlayer: true };
   }
 }
 
