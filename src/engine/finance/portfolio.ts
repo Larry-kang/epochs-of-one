@@ -112,3 +112,108 @@ export function rebalanceStep(p0: Portfolio, cash0: number, canBuy: (a: InvestAs
   cash = pool - spent + negCash;
   return { p, cash, events };
 }
+
+export interface RentalReserveCapInput {
+  /** Portfolio immediately before the normal rebalance (previous holdings). */
+  prev: Portfolio;
+  /** Portfolio after the normal rebalance, with no rental adjustment (baseline). */
+  baseline: Portfolio;
+  /** Cash before the normal rebalance (post rental/self-home trade). */
+  cashBefore: number;
+  /** Cash after the normal rebalance. */
+  cashAfter: number;
+  /** Cash floor to preserve (prospect T); <= 0 disables the cap. */
+  reserveTarget: number;
+  /** Sleeves the caller froze (targeted but not buyable); left untouched and excluded from pooled totals. */
+  frozenAssets?: ReadonlySet<PriceAsset>;
+}
+
+export interface RentalReserveCapResult {
+  p: Portfolio;
+  cash: number;
+  /** Exact amount of baseline purchases foregone and returned to cash. */
+  withheld: number;
+  pooledPrevious: number;
+  pooledBaseline: number;
+  /** Final pooled invested total after capping (= pooledBaseline - withheld). */
+  pooledAllowed: number;
+}
+
+const hasLevPosition = (p: Portfolio) => !!p.lev && (p.lev.A !== 0 || p.lev.L !== 0);
+const clonePortfolio = (p: Portfolio): Portfolio => ({
+  ...p, hold: { ...p.hold }, basis: { ...p.basis }, target: { ...p.target },
+  lev: p.lev ? { ...p.lev } : undefined,
+});
+
+/**
+ * Task-3 rental-reserve cap applied AFTER a normal rebalance. The allowed pooled total is
+ * I_final = min(I_base, max(min(I_now, I_base), cashBefore + I_now - T)) over non-frozen
+ * sleeves (frozen wealth is not falsely counted as liquid). Only sleeves whose baseline
+ * holding exceeds the previous holding are reduced — proportionally to their increment —
+ * and never below min(old, baseline), so a baseline mandatory sale in any sleeve is
+ * preserved exactly and no sleeve is sold for the rental reserve. The foregone amount
+ * returns to cash and each reduced sleeve’s basis falls by its exact foregone addition.
+ * Skipped entirely (baseline returned) on a cash deficit, any leveraged position, or an
+ * invalid/non-positive reserve target; callers additionally gate on a fresh auto plan.
+ */
+export function capRentalReservePurchases(x: RentalReserveCapInput): RentalReserveCapResult {
+  const { prev, baseline, cashBefore, cashAfter, reserveTarget } = x;
+  const frozen = x.frozenAssets ?? new Set<PriceAsset>();
+  const assets = [...new Set<PriceAsset>([
+    ...(Object.keys(prev.hold) as PriceAsset[]),
+    ...(Object.keys(baseline.hold) as PriceAsset[]),
+  ])].filter((a) => !frozen.has(a));
+  const pooledPrevious = assets.reduce((s, a) => s + (prev.hold[a] ?? 0), 0);
+  const pooledBaseline = assets.reduce((s, a) => s + (baseline.hold[a] ?? 0), 0);
+  const unchanged = (): RentalReserveCapResult => ({
+    p: clonePortfolio(baseline), cash: cashAfter, withheld: 0,
+    pooledPrevious, pooledBaseline, pooledAllowed: pooledBaseline,
+  });
+
+  if (!Number.isFinite(reserveTarget) || reserveTarget <= 0) return unchanged();
+  if (!Number.isFinite(cashBefore) || !Number.isFinite(cashAfter) || cashBefore < 0 || cashAfter < 0) return unchanged();
+  if (hasLevPosition(prev) || hasLevPosition(baseline)) return unchanged();
+  const holdingsValid = [...assets, ...frozen].every((a) => {
+    const old = prev.hold[a] ?? 0, base = baseline.hold[a] ?? 0;
+    const baseBasis = baseline.basis[a] ?? 0;
+    return Number.isFinite(old) && Number.isFinite(base) && Number.isFinite(baseBasis) && old >= 0 && base >= 0;
+  });
+  if (!holdingsValid) return unchanged();
+
+  const allowed = Math.max(0, Math.min(pooledBaseline,
+    Math.max(Math.min(pooledPrevious, pooledBaseline), cashBefore + pooledPrevious - reserveTarget)));
+  const reduction = pooledBaseline - allowed;
+  if (!(reduction > 1e-9)) return unchanged();
+
+  const increments = new Map<PriceAsset, number>();
+  let incrementTotal = 0;
+  for (const a of assets) {
+    const inc = (baseline.hold[a] ?? 0) - (prev.hold[a] ?? 0);
+    if (inc > 0) { increments.set(a, inc); incrementTotal += inc; }
+  }
+  if (!(incrementTotal > 0)) return unchanged();
+  const toForgo = Math.min(reduction, incrementTotal);
+
+  const p = clonePortfolio(baseline);
+  let withheld = 0;
+  for (const [a, inc] of increments) {
+    const old = prev.hold[a] ?? 0;
+    const base = baseline.hold[a] ?? 0;
+    const foregone = toForgo * (inc / incrementTotal);
+    const floor = Math.min(old, base);
+    const capped = Math.min(base, Math.max(floor, base - foregone));
+    const actuallyForegone = base - capped;
+    withheld += actuallyForegone;
+    if (capped <= 1e-12) {
+      delete p.hold[a];
+      delete p.basis[a];
+    } else {
+      p.hold[a] = capped;
+      p.basis[a] = Math.max(0, (baseline.basis[a] ?? 0) - actuallyForegone);
+    }
+  }
+  return {
+    p, cash: cashAfter + withheld, withheld,
+    pooledPrevious, pooledBaseline, pooledAllowed: pooledBaseline - withheld,
+  };
+}

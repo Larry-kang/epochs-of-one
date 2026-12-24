@@ -478,3 +478,13 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
 @media (max-width: 440px) {
   .fork-cmp { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Rental control: follows the existing sheet typography and theme tokens. */
+.ar-controls { border-block-start: 1px solid var(--rule); padding-block: 10px 6px; margin-block: 10px; min-width: 0; overflow-wrap: anywhere; }
+.ar-controls h3 { margin: 0 0 6px; font-size: 1rem; }
+.ar-controls .rental-status { margin: 4px 0; }
+.ar-controls .ar-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ar-controls .rental-method { margin-block: 6px; }
+.ar-controls .row { flex-wrap: wrap; }
+.ar-controls button { min-height: 44px; max-width: 100%; white-space: normal; }
+#auto-plan-sheet { box-sizing: border-box; overflow-y: auto; }
