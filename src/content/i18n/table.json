@@ -6227,6 +6227,20 @@ null
   "상환 부족이 이어져 임대 주택을 강제 매각했다. 순매각대금은 {amount}이다.",
   "Bạn buộc phải bán nhà cho thuê do liên tiếp trả thiếu khoản vay. Tiền bán ròng: {amount}."
 ],
+"autoRentalBuy": [
+ "年底自動購入一間出租房，房價 {price}，本次支付 {amount}；次年開始計租。",
+ "Auto-bought a rental at year-end (price {price}, paid {amount}). Rent starts next year.",
+ "年末に賃貸物件を自動購入（価格 {price}、支払額 {amount}）。翌年から賃料を計上します。",
+ "연말에 임대 주택을 자동으로 샀습니다(가격 {price}, 지불액 {amount}). 임대료는 다음 해부터 반영됩니다.",
+ "Tự động mua nhà cho thuê vào cuối năm (giá {price}, đã trả {amount}). Tiền thuê được tính từ năm sau."
+],
+"autoRentalSell": [
+ "為減輕現金流壓力，自動出售出租房，扣除費用與貸款後收回 {amount}。",
+ "Auto-sold the rental to ease cash-flow pressure. Net proceeds: {amount}.",
+ "資金繰りの負担を減らすため賃貸物件を自動売却。手取りは {amount} です。",
+ "현금 흐름 부담을 줄이기 위해 임대 주택을 자동으로 팔았습니다. 순수입: {amount}.",
+ "Tự động bán nhà cho thuê để giảm áp lực dòng tiền. Thu ròng: {amount}."
+],
 "autoJobDeclined": [
  "角色沒接下這個工作機會。",
  "The character turned down the job offer.",
