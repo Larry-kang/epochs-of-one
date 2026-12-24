@@ -9,6 +9,174 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"arDecision": [
+ "上次年度判斷",
+ "Last annual decision",
+ "前年度の判断",
+ "지난 연도 판단",
+ "Quyết định năm trước"
+],
+"arNext": [
+ "下次可能檢查：{age} 歲",
+ "Next possible review: age {age}",
+ "次の見直し候補：{age} 歳",
+ "다음 검토 가능 나이: {age}세",
+ "Lần xem xét tiếp theo: tuổi {age}"
+],
+"arNoWindow": [
+ "已無合法買入檢查窗",
+ "No remaining purchase review window",
+ "購入を検討できる時期なし",
+ "남은 매입 검토 시기 없음",
+ "Không còn kỳ xét mua"
+],
+"arFloor": [
+ "上年度現金預留目標",
+ "Last annual cash reserve target",
+ "前年度の現金準備目標",
+ "지난해 현금 준비 목표",
+ "Mục tiêu dự trữ tiền mặt năm trước"
+],
+"arWithheld": [
+ "上年度減少新增投資",
+ "New investment withheld last year",
+ "前年度の新規投資抑制額",
+ "지난해 줄인 신규 투자",
+ "Đầu tư mới đã giảm năm trước"
+],
+"arCashNote": [
+ "預留只減少新增投資，不會額外出售既有資產。",
+ "The reserve only reduces new purchases, never extra sales.",
+ "準備金は新規購入のみ抑え、追加売却はしません。",
+ "준비금은 신규 매수만 줄이며 추가 매도를 유발하지 않습니다.",
+ "Dự trữ chỉ giảm mua mới, không bán thêm tài sản."
+],
+"arExpected": [
+ "長期預期年現金流",
+ "Expected annual cash flow over time",
+ "長期の年間期待キャッシュフロー",
+ "장기 예상 연간 현금 흐름",
+ "Dòng tiền năm kỳ vọng dài hạn"
+],
+"arExpectedNote": [
+ "含平均空置與大修風險的遊戲假設，不保證獲利。",
+ "Game assumptions include vacancy and major repairs; profit is not guaranteed.",
+ "空室と大規模修繕を含むゲーム上の仮定で、利益は保証されません。",
+ "공실과 대수리 위험을 포함한 게임 가정이며 수익은 보장되지 않습니다.",
+ "Giả định trò chơi gồm thời gian trống và sửa chữa lớn, không bảo đảm lợi nhuận."
+],
+"arBought": [
+ "已自動買入",
+ "Automatically purchased",
+ "自動購入済み",
+ "자동 매입 완료",
+ "Đã tự mua"
+],
+"arSold": [
+ "因流動性壓力出售",
+ "Sold under liquidity pressure",
+ "資金不足のため売却",
+ "유동성 압박으로 매도",
+ "Bán do áp lực thanh khoản"
+],
+"arHeld": [
+ "保留出租房",
+ "Rental retained",
+ "賃貸住宅を保有",
+ "임대 주택 유지",
+ "Giữ nhà cho thuê"
+],
+"arReasonFinancial": [
+ "財務條件未達標",
+ "Financial requirements not met",
+ "財務条件を満たしていません",
+ "재무 조건 미충족",
+ "Chưa đạt điều kiện tài chính"
+],
+"arReasonCredit": [
+ "信用或債務條件不符",
+ "Credit or debt requirements not met",
+ "信用・債務条件を満たしていません",
+ "신용 또는 부채 조건 미충족",
+ "Chưa đạt điều kiện tín dụng hoặc nợ"
+],
+"arReasonAge": [
+ "年齡或工作條件不符",
+ "Age or employment requirements not met",
+ "年齢・就業条件を満たしていません",
+ "나이 또는 고용 조건 미충족",
+ "Chưa đạt điều kiện tuổi hoặc việc làm"
+],
+"arReasonCash": [
+ "現金預備金不足",
+ "Insufficient cash buffer",
+ "現金準備不足",
+ "현금 준비금 부족",
+ "Thiếu dự trữ tiền mặt"
+],
+"arReasonWait": [
+ "非本年檢查窗或尚在冷卻期",
+ "Outside this year's review window or in cooldown",
+ "見直し時期外または待機期間中",
+ "검토 시기 밖 또는 대기 기간",
+ "Ngoài kỳ xem xét hoặc đang chờ"
+],
+"arReasonRoll": [
+ "本次選擇不買入",
+ "Chose not to purchase this time",
+ "今回は購入を見送り",
+ "이번에는 매입하지 않음",
+ "Lần này không chọn mua"
+],
+"arReasonData": [
+ "缺乏有效報價或資料",
+ "Valid quote or data unavailable",
+ "有効な見積もり・データなし",
+ "유효한 견적 또는 데이터 없음",
+ "Thiếu báo giá hoặc dữ liệu hợp lệ"
+],
+"arReasonTrade": [
+ "今年已成交，暫不再交易",
+ "Already traded this year",
+ "今年は取引済み",
+ "올해 이미 거래함",
+ "Đã giao dịch năm nay"
+],
+"arReasonLoss": [
+ "出售後無正淨額",
+ "Sale would not yield positive proceeds",
+ "売却しても手取りが正になりません",
+ "매도 순수익이 양수가 아님",
+ "Bán không thu được tiền ròng dương"
+],
+"arReasonClosed": [
+ "契約已強制結束",
+ "Contract already ended by foreclosure",
+ "契約は強制売却で終了",
+ "계약이 강제 매각으로 종료됨",
+ "Hợp đồng đã kết thúc do tịch thu"
+],
+"arRentActual": [
+ "上年度實收租金",
+ "Last annual rent collected",
+ "前年度の実収賃料",
+ "지난해 실제 임대료",
+ "Tiền thuê thực thu năm trước"
+],
+"arCostActual": [
+ "上年度營運及維修費",
+ "Last annual operating and repair costs",
+ "前年度の運営・修繕費",
+ "지난해 운영 및 수리 비용",
+ "Chi phí vận hành và sửa chữa năm trước"
+],
+"arPaymentActual": [
+ "上年度實付房貸",
+ "Last annual mortgage payment",
+ "前年度の実支払ローン",
+ "지난해 실제 주택 대출 상환액",
+ "Tiền vay nhà thực trả năm trước"
+],
 "arTitle": [
  "出租房自動管理",
  "Automatic rental management",

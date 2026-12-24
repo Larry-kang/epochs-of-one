@@ -7,7 +7,7 @@ import { wppAt } from '../engine/life/fertility.ts';
 import { t, tMaybe, compact, locale, LANGS, LANG_NAMES, getLang, setLang, type Lang, eventText, esc, contentLangAttr, contentTranslated, countryName, money, moneyUsd, currencyOf, setMoneyCountry, pctText } from './i18n.ts';
 import { lifeMapTitle } from './lifemap-title.ts';
 import { lineChart } from './charts.ts';
-import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, readAutoRentalState, AUTO_RENTAL_LIFE_KEYS, AUTO_RENTAL_OPT_IN_VALUE, type LifeConfig } from '../engine/life/sim.ts';
+import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, readAutoRentalState, AUTO_RENTAL_LIFE_KEYS, AUTO_RENTAL_OPT_IN_VALUE, AUTO_RENTAL_YEAR_END_FLAGS, type LifeConfig } from '../engine/life/sim.ts';
 import { migrateSaveCfg, migrateSaveCfgL2, occById, occName, iloCell } from '../engine/life/occupation.ts';
 import { instName, instAt, labourNote, INST } from '../engine/life/institutions.ts';
 import { ending } from '../engine/life/ending.ts';
@@ -18,7 +18,9 @@ import type { Action, LifeState } from '../engine/life/state.ts';
 import { available, INVEST_ASSETS, type InvestAsset } from '../engine/finance/access.ts';
 import { LAST_DATA_YEAR, type PriceAsset } from '../engine/finance/returns.ts';
 import { investedValue } from '../engine/finance/portfolio.ts';
-import { rentalSale } from '../engine/finance/rental.ts';
+import { RENTAL, rentalSale } from '../engine/finance/rental.ts';
+import { AUTO_RENTAL_POLICY, nextFutureRentalReviewAge } from '../engine/life/autoRental.ts';
+import { pensionFor } from '../engine/finance/credit.ts';
 import { lifeExpectancy } from '../engine/demography/lifeTable.ts';
 import { contentEvents } from '../engine/content/registry.ts';
 import { autoProfile, decideAutoJobOffer } from '../engine/life/autoPlan.ts';
@@ -630,6 +632,38 @@ const closeMenu = () => {
   root.querySelector('#more')?.setAttribute('aria-expanded', 'false');
 };
 
+/** Annual diagnoses are historical; next review uses the current control state. */
+function rentalDiagnostics(s: LifeState): string {
+  const state = readAutoRentalState(s);
+  if (!state.optedIn) return '';
+  const f = AUTO_RENTAL_YEAR_END_FLAGS;
+  const reason = String(s.flags[f.diagReason] ?? '');
+  const action = s.flags[f.diagAction];
+  const labels: Record<string, Parameters<typeof t>[0]> = {
+    ok: 'arReasonRoll', sell: 'arSold', liquidityOk: 'arHeld', optedOut: 'arPaused', paused: 'arPaused',
+    manualLocked: 'arManual', noPreference: 'arNone', invalidData: 'arReasonData', quote: 'arReasonData',
+    sameAgeTrade: 'arReasonTrade', cooldown: 'arReasonWait', outsideReviewWindow: 'arReasonWait',
+    age: 'arReasonAge', eligibility: 'arReasonAge', credit: 'arReasonCredit', netWorth: 'arReasonFinancial',
+    cashflow: 'arReasonFinancial', dsr: 'arReasonFinancial', cashReserve: 'arReasonCash',
+    preferenceRoll: 'arReasonRoll', noPositiveProceeds: 'arReasonLoss', alreadyForeclosed: 'arReasonClosed',
+  };
+  const decision = action === 'buy' ? 'arBought' : action === 'sell' ? 'arSold' : labels[reason];
+  const saleAges = s.events.filter(e => ['rentalSold', 'autoRentalSell', 'rentalForeclosure'].includes(e.id)).map(e => e.age);
+  const lastSaleAge = saleAges.length ? Math.max(...saleAges) : undefined;
+  const next = nextFutureRentalReviewAge({
+    age: lastSaleAge === s.age ? s.age : s.age - 1,
+    retireAge: pensionFor(bundle().hp, s.cur, s.born.sex).age,
+    reviewOffset: state.reviewOffset, ...(lastSaleAge !== undefined ? { lastSaleAge } : {}),
+  });
+  const target = Number(s.flags[f.diagReserveTarget] ?? 0);
+  const withheld = Number(s.flags[f.diagReserveWithheld] ?? 0);
+  return `<div class="ar-diagnostics">
+    ${decision ? `<p class="muted small">${esc(t('arDecision'))}: ${esc(t(decision))}</p>` : ''}
+    ${!s.rental && state.mode === 'auto' && state.preference !== 'none' ? `<p class="muted small">${esc(next === null ? t('arNoWindow') : t('arNext', { age: next }))}</p>` : ''}
+    ${state.mode === 'auto' && target > 0 ? `<dl class="rental-facts"><dt>${esc(t('arFloor'))}</dt><dd>${esc(money(target))}</dd><dt>${esc(t('liquid'))}</dt><dd>${esc(money(s.econ.cash))}</dd><dt>${esc(t('arWithheld'))}</dt><dd>${esc(money(withheld))}</dd></dl><p class="muted small">${esc(t('arCashNote'))}</p>` : ''}
+  </div>`;
+}
+
 /** Same rental control in both annual settings and property panel; all changes replay as life actions. */
 function drawRentalControls(container: HTMLElement, r: Run, refresh: () => void): void {
   const state = readAutoRentalState(r.s);
@@ -642,6 +676,7 @@ function drawRentalControls(container: HTMLElement, r: Run, refresh: () => void)
     ${state.optedIn ? `<label class="rental-method"><span>${esc(t('arPreference'))}</span><select id="ar-preference">${Object.entries(labels).map(([v,label]) => `<option value="${v}"${state.preference === v ? ' selected' : ''}>${esc(t(label))}</option>`).join('')}</select></label>
       ${state.preference === 'none' && !r.s.rental ? `<p class="muted small">${esc(t('arNoInterest'))}</p>` : ''}
       <div class="row"><button class="ghost" id="ar-control">${esc(t(state.lockedByPlayer ? 'arHandBack' : 'arTakeOver'))}</button></div>` : ''}`;
+  container.insertAdjacentHTML('beforeend', rentalDiagnostics(r.s));
   const dispatch = (key: string, value: string, focus: string) => {
     if (run !== r || r.s.death) return;
     decide({ t: 'life', age: r.s.age, key, value });
@@ -950,7 +985,8 @@ const BIG = new Set(['first_paycheck', 'graduated', 'retire', 'promotion', 'ch_m
 const kindOf = (id: string) => (id.startsWith('ch_') ? 'decision' : TRAGIC_EVENTS.has(id) || /illness|loss|default|foreclos|margin|rentalPaymentMissed/i.test(id) ? 'bad' : BIG.has(id) ? 'big' : id.startsWith('fl_') ? 'note' : 'good');
 function evLine(e: { id: string; vars?: Record<string, unknown> }): string {
   const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occInSentence(occN(v), e.id === 'oc_biz_start' ? 'kind' : 'inline') : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
-  return eventText(e.id, vars as Record<string, string | number>);
+  const text = eventText(e.id, vars as Record<string, string | number>);
+  return e.id === 'autoRentalBuy' && typeof e.vars?.term === 'number' ? text + ' (' + t(e.vars.term === 0 ? 'rentalCash' : 'rentalMortgage') + ')' : text;
 }
 // #45 feedback is UI-only. Reconstruct previously completed years once on resume;
 // then capture actual per-choice deltas on a private draft before each live year.
@@ -1493,6 +1529,11 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
       ['rentalEquity', money(owned.value - owned.balance), 'rental-equity'], ['rentalSaleNet', money(sale)],
       ...(owned.balance > 0 ? [['rentalFixedRate', pctR(owned.rate)] as [Parameters<typeof t>[0], string]] : []),
       ...(owned.lastCashflow !== undefined ? [
+        ...((): [Parameters<typeof t>[0], string][] => {
+          const last = s.years.at(-1);
+          return last?.rentalIncome !== undefined && last.rentalCost !== undefined && last.rentalCashflow !== undefined
+            ? [['arRentActual', money(last.rentalIncome)], ['arCostActual', money(last.rentalCost)], ['arPaymentActual', money(Math.max(0, last.rentalIncome - last.rentalCost - last.rentalCashflow))]] : [];
+        })(),
         ['rentalLastYear', money(owned.lastCashflow)], ['rentalMonths', String(owned.lastOccupiedMonths ?? 0)], ['rentalRepairs', money(owned.lastRepair ?? 0)],
       ] as [Parameters<typeof t>[0], string][] : []),
     ]) : '';
@@ -1511,8 +1552,8 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
         ${acquisition}<section class="rental-ledger"><h3>${esc(t('rentalAnnual'))}</h3>${facts([
           ['rentalGross', money(quote.gross)], ['rentalCosts', money(quote.operatingCost)],
           ['yearPay', money(quote.pmt)], ...(term ? [['rentalFixedRate', pctR(quote.rate)] as [Parameters<typeof t>[0], string]] : []),
-          ['rentalCashflow', money(quote.cashflow)], ['rentalStress', money(quote.stressCashflow)],
-        ])}<p class="muted small">${esc(t('rentalAssumptions'))}</p></section>` : ''}
+          ['rentalCashflow', money(quote.cashflow)], ['arExpected', money(quote.price * (RENTAL.grossYield * AUTO_RENTAL_POLICY.expectedOccupiedMonths / 12 - RENTAL.upkeep - 0.08 * RENTAL.bigRepair) - quote.pmt)], ['rentalStress', money(quote.stressCashflow)],
+        ])}<p class="muted small">${esc(t('rentalAssumptions'))} ${esc(t('arExpectedNote'))}</p></section>` : ''}
         ${reason ? `<p class="warn" id="rental-why" role="status">${esc(reason)}</p>` : ''}
         <div class="row"><button id="rental-close">${esc(t('close'))}</button><button class="primary" id="rental-buy"${quote.ok ? '' : ' disabled aria-describedby="rental-why"'}>${esc(t('rentalBuy'))}</button></div>`}`;
     if (!review) {

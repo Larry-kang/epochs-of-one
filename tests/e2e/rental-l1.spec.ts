@@ -107,10 +107,13 @@ for (const width of [390, 1280]) for (const skin of ['classic', 'pixel']) {
     await expect(plan.locator('#ar-enable')).not.toBeChecked();
     await plan.locator('#ar-enable').check();
     await plan.locator('#ar-preference').selectOption('property');
+    await expect(plan.locator('.ar-diagnostics')).toContainText(/下次可能檢查|已無合法買入檢查窗/);
+    expect(await page.locator('html').getAttribute('data-skin')).toBe(skin === 'classic' ? null : 'pixel');
     await expect(plan.locator('.rental-status')).toContainText('自動管理中');
     expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await plan.locator('#auto-plan-close').click();
     let panel = await openRents(page);
+    await expect(panel.getByText('長期預期年現金流', { exact: true })).toBeVisible();
     await expect(panel.locator('.rental-status')).toContainText('自動管理中');
     await panel.locator('#rental-buy').click();
     await panel.locator('#rental-back').click();
