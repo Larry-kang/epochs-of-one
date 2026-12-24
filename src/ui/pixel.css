@@ -288,3 +288,7 @@
     padding: 10px 16px;
   }
 }
+
+/* batch 2 (Issue #45): pixel overrides */
+:root[data-skin="pixel"] .fork-cmp { border-top: var(--px) dashed var(--dash); margin-top: 4px; padding-top: 4px; }
+:root[data-skin="pixel"] .ev-delta { font-family: var(--num); }

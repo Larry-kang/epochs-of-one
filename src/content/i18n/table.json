@@ -6049,6 +6049,139 @@ null
 "（{sym}）",
 "({sym})",
 null
+],
+"cm_home_tight": [
+"家境較拮据，日常開銷可能要精打細算。",
+"Money is tight at home; everyday spending may need careful thought.",
+"家計に余裕が少なく、日々の出費には工夫が必要かもしれない。",
+"집안 형편이 빠듯해 일상 지출을 신중하게 정해야 할 수 있다.",
+"Gia cảnh eo hẹp, chi tiêu hằng ngày có thể cần cân nhắc kỹ."
+],
+"cm_home_modest": [
+"家境普通，日常開銷仍需要規劃。",
+"The family has modest means and needs to plan everyday spending.",
+"暮らしは中程度で、日々の出費には計画が必要だ。",
+"평범한 형편으로 일상 지출을 계획할 필요가 있다.",
+"Gia cảnh trung bình, vẫn cần lên kế hoạch chi tiêu hằng ngày."
+],
+"cm_home_welloff": [
+"家境較寬裕，日常生活可能有更多選擇。",
+"The family has comparatively comfortable means and may have more everyday choices.",
+"家計に比較的余裕があり、暮らしの選択肢も多いかもしれない。",
+"비교적 넉넉한 형편으로 일상에서 선택의 폭이 넓을 수 있다.",
+"Gia cảnh khá giả hơn, có thể có nhiều lựa chọn trong cuộc sống."
+],
+"cm_era_pre1970": [
+"那個年代，許多日常物品比今天更難取得。",
+"In that era, many everyday goods could be harder to obtain than today.",
+"その時代は、今より手に入りにくい日用品も多かった。",
+"그 시대에는 오늘날보다 구하기 어려운 생활용품도 많았다.",
+"Vào thời đó, nhiều vật dụng hằng ngày khó kiếm hơn hiện nay."
+],
+"cm_era_1970s": [
+"成長於生活方式逐步改變的年代。",
+"Growing up in an era of changing ways of life.",
+"暮らし方が変わりゆく時代に育つ。",
+"생활 방식이 변화하는 시대에 성장한다.",
+"Lớn lên trong thời kỳ lối sống đang thay đổi."
+],
+"cm_era_2000s": [
+"成長於資訊與生活選擇日漸增加的年代。",
+"Growing up as access to information and everyday choices expands.",
+"情報や暮らしの選択肢が広がっていく時代に育つ。",
+"정보와 일상의 선택지가 늘어나는 시대에 성장한다.",
+"Lớn lên trong thời kỳ thông tin và lựa chọn ngày càng mở rộng."
+],
+"cm_care_family": [
+"童年照顧可能主要仰賴家人。",
+"Childhood care may come mainly from family.",
+"幼い頃は主に家族に世話をしてもらうかもしれない。",
+"어린 시절 돌봄은 주로 가족에게 의지할 수 있다.",
+"Việc chăm sóc thời thơ ấu có thể chủ yếu dựa vào gia đình."
+],
+"cm_care_preschool_some": [
+"也許開始接觸附近的托育或幼兒園。",
+"You may start to experience nearby daycare or preschool.",
+"近くの保育所や幼稚園に通い始めるかもしれない。",
+"주변 어린이집이나 유치원을 접하기 시작할 수 있다.",
+"Bạn có thể bắt đầu tiếp xúc với nhà trẻ hoặc trường mầm non gần nhà."
+],
+"cm_care_preschool": [
+"隨著成長，家人也可能考慮托育或幼兒園。",
+"As you grow, family may consider daycare or preschool.",
+"成長に伴い、家族は保育所や幼稚園を検討するかもしれない。",
+"성장하면서 가족이 어린이집이나 유치원을 고려할 수 있다.",
+"Khi bạn lớn lên, gia đình có thể cân nhắc nhà trẻ hoặc trường mầm non."
+],
+"forkStudyYears": [
+"距全職工作",
+"Years until full-time work",
+"就業までの年数",
+"전일제 취업까지",
+"Số năm đến khi làm toàn thời gian"
+],
+"forkWorkFrom": [
+"全職起始年齡",
+"Full-time from",
+"就業開始年齢",
+"전일제 취업 시작 나이",
+"Tuổi bắt đầu làm toàn thời gian"
+],
+"forkStartPay": [
+"起始年薪約",
+"Est. starting annual pay",
+"初年度の推定年収",
+"예상 초임 연봉",
+"Lương năm khởi điểm ước tính"
+],
+"forkPartTime": [
+"在學打工（每年約）",
+"Est. annual student earnings",
+"在学中の推定年間アルバイト収入",
+"예상 연간 재학 중 아르바이트 수입",
+"Thu nhập làm thêm ước tính mỗi năm"
+],
+"forkTopPay": [
+"最高職級／起始職級",
+"Top rung vs entry",
+"最高職位／初任職位の賃金倍率",
+"최고 직급 / 초임 직급 임금 배율",
+"Bậc lương cao nhất so với khởi điểm"
+],
+"forkUnemp": [
+"失業風險倍率",
+"Job-loss risk multiplier",
+"失業リスク倍率",
+"실업 위험 배율",
+"Hệ số rủi ro thất nghiệp"
+],
+"forkSwing": [
+"收入每年浮動",
+"Income varies by year",
+"収入は年ごとに変動",
+"수입이 해마다 변동",
+"Thu nhập biến động theo năm"
+],
+"forkYearsUnit": [
+"{n} 年",
+"{n} y",
+"{n} 年",
+"{n}년",
+"{n} năm"
+],
+"forkAgeUnit": [
+"{n} 歲",
+"Age {n}",
+"{n} 歳",
+"{n}세",
+"{n} tuổi"
+],
+"forkNote": [
+"依當年收入水準與教育／職業倍率估算，使用出生國幣別；實際收入可能不同。",
+"Illustrative estimate at current-year income levels and education/career factors, in birth-country currency; actual earnings may differ.",
+"当年の所得水準と学歴・職業倍率に基づく出生国通貨での試算。実際の収入とは異なる場合があります。",
+"해당 연도 소득 수준과 학력·직업 배율에 따른 출생국 통화 기준 추정치이며, 실제 소득은 다를 수 있습니다.",
+"Ước tính theo mức thu nhập của năm hiện tại và hệ số học vấn/nghề nghiệp, bằng tiền tệ quốc gia nơi sinh; thu nhập thực tế có thể khác."
 ]
 },
 "events": {

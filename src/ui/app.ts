@@ -41,6 +41,9 @@ import { SPEEDS, SKIP_SPEED, speedForKey, autoCountdownSec, TRAGIC_EVENTS, logMo
 import { portraitSvg } from './logic/portrait.ts';
 import { factFor } from './logic/facts.ts';
 import { investGap, houseGap, loanGap, annuityGap, spendGap, type Gap } from './logic/fin-gap.ts';
+import { forkCompare } from './logic/fork-compare.ts';
+import { childhoodLines } from './logic/childhood.ts';
+import { choiceDeltas, choiceDeltasAtYearStart, deltaParts, type ChoiceDelta } from './logic/choice-delta.ts';
 import { drawShareCard, type ShareCard } from './share.ts';
 import { playEnding, type EndingIn } from './ending.ts';
 import { seeOff, hobbies, visited, memorable, type Mourner } from './logic/epilogue.ts';
@@ -56,7 +59,7 @@ import { utcDay, dailySeed, pickDaily, CRISES } from './logic/daily.ts';
 import { payloadFrom, cfgFrom, replayLink, readHash, QR_MAX } from './logic/replay-link.ts';
 import { EPITAPH_MAX, epitaphKey, cleanEpitaph } from './logic/epitaph.ts';
 
-interface Run { s: LifeState; cfg: LifeConfig; paceMin: 30 | 60 | 90; speed: Speed; paused: boolean; acc: number; yearSec: number; raf: number; last: number; skipping: boolean }
+interface Run { feedback?: Map<string, ChoiceDelta>; s: LifeState; cfg: LifeConfig; paceMin: 30 | 60 | 90; speed: Speed; paused: boolean; acc: number; yearSec: number; raf: number; last: number; skipping: boolean }
 let run: Run | null = null;
 let bridgePrompted = -1;
 let nudged = new Set<string>();
@@ -598,7 +601,7 @@ function lifeView(): void {
   on('#more', () => { const m = root.querySelector('#menu') as HTMLElement; m.hidden = !m.hidden; (root.querySelector('#more') as HTMLElement).setAttribute('aria-expanded', String(!m.hidden)); });
   on('#skip', () => {
     closeMenu(); hideChoice();
-    while (!r.s.death && !r.s.autoJob) r.s = advanceYear(bundle(), r.s, contentEvents);
+    while (!r.s.death && !r.s.autoJob) advanceRun(r);
     persist();
     if (r.s.death) death(true);
     else { renderLife(true); showAutoJob(); }
@@ -807,7 +810,7 @@ function loop(): void {
       let steps = 0;
       while (r.acc >= 1 && steps < PARAMS.maxYearsPerFrame.value && !r.s.death) {
         if (pendingOffers(bundle(), r.s).length) { r.acc = Math.min(r.acc, 1); /* v0.7.1: keep the elapsed year so the card costs only its own wait */ if (r.skipping) { r.skipping = false; toast(t('toastDecision')); } const cb = root.querySelector('#choice') as HTMLElement | null; if (cb && !cb.hidden) { r.paused = true; syncPause(); } else showChoice(); break; } // v0.8.1: never re-render an open card every frame (resume while a card is open used to wipe its countdown and clicks)
-        r.s = advanceYear(bundle(), r.s, contentEvents);
+        advanceRun(r);
         r.acc -= 1; steps++;
         if (!r.skipping) milestoneToasts(r.s);
         if (r.s.autoJob) break;
@@ -919,10 +922,40 @@ function evLine(e: { id: string; vars?: Record<string, unknown> }): string {
   const vars = Object.fromEntries(Object.entries(e.vars ?? {}).map(([a, v]) => [a, (a === 'name' || a === 'spouse' || a === 'child' || a === 'sib') && typeof v === 'string' ? pn(v) : (a === 'occ' || a === 'from' || a === 'to') && typeof v === 'string' && occById(v) ? occInSentence(occN(v), e.id === 'oc_biz_start' ? 'kind' : 'inline') : a === 'inst' && typeof v === 'string' ? instName(v, getLang()) : e.id === 'fc_switch' && (a === 'from' || a === 'to') ? String(v).split('+').map((c) => (c === '-' ? t('focusClear') : t(('focus_' + c) as 'focus_none'))).join('、') : typeof v === 'number' && /amount|cost|loss|price|pay|pension/.test(a) ? money(v) : a === 'edu' ? t(('edu_' + v) as 'edu_none') : v]));
   return eventText(e.id, vars as Record<string, string | number>);
 }
-function logYearsHtml(byAge: Map<number, LifeState['events']>, ages: number[], stars: boolean): string {
+// #45 feedback is UI-only. Reconstruct previously completed years once on resume;
+// then capture actual per-choice deltas on a private draft before each live year.
+const deltaKey = (age: number, id: string) => `${age}:${id}`;
+function feedbackFor(r: Run): Map<string, ChoiceDelta> {
+  if (!r.feedback) r.feedback = new Map(choiceDeltas(bundle(), r.cfg, r.s.actions, r.s.years.length)
+    .map((d) => [deltaKey(d.age, d.eventId), d]));
+  return r.feedback;
+}
+function advanceRun(r: Run): void {
+  const feedback = feedbackFor(r);
+  const deltas = choiceDeltasAtYearStart(bundle(), r.s);
+  r.s = advanceYear(bundle(), r.s, contentEvents);
+  for (const d of deltas) feedback.set(deltaKey(d.age, d.eventId), d);
+}
+function logByAge(s: LifeState): Map<number, LifeState['events']> {
+  const byAge = new Map<number, LifeState['events']>();
+  for (const e of s.events) {
+    const a = byAge.get(e.age) ?? []; a.push(e); byAge.set(e.age, a);
+  }
+  // These are imagined childhood notes, not new engine events or save actions.
+  for (const line of childhoodLines({ bornYear: s.born.year, quintile: s.born.quintile, urban: s.born.urban }, Math.min(s.age, s.death?.age ?? s.age))) {
+    const a = byAge.get(line.age) ?? []; a.push({ age: line.age, id: line.key }); byAge.set(line.age, a);
+  }
+  return byAge;
+}
+function logYearsHtml(byAge: Map<number, LifeState['events']>, ages: number[], stars: boolean, s: LifeState): string {
+  const feedback = run && run.s === s ? feedbackFor(run) : new Map<string, ChoiceDelta>();
   return ages.map((age) => `<li class="yr"><span class="la mono">${esc(t('years', { n: age }))}</span><ul>${byAge.get(age)!.map((e) => {
-    const k = `${e.age}:${e.id}`;
-    return `<li data-k="${esc(k)}" class="ev ev-${kindOf(e.id)}${starred.has(k) ? ' starred' : ''}">${stars ? `<button class="star" aria-label="${esc(t('star'))}" aria-pressed="${starred.has(k)}">${starred.has(k) ? '★' : '☆'}</button>` : `<span class="star" aria-hidden="true">${starred.has(k) ? '★' : '·'}</span>`}<span>${esc(evLine(e))}</span></li>`;
+    if (e.id.startsWith('cm_')) return `<li class="ev ev-child"><span aria-hidden="true" class="star">·</span><span>${esc(tMaybe(e.id))}</span></li>`;
+    const k = deltaKey(e.age, e.id);
+    const d = feedback.get(k);
+    const parts = d ? deltaParts(d, (id) => tMaybe(id), (amount) => money(amount, s.born.iso)) : [];
+    const change = parts.length ? `<span class="ev-delta">${esc(parts.join(' · '))}</span>` : '';
+    return `<li data-k="${esc(k)}" class="ev ev-${kindOf(e.id)}${starred.has(k) ? ' starred' : ''}">${stars ? `<button class="star" aria-label="${esc(t('star'))}" aria-pressed="${starred.has(k)}">${starred.has(k) ? '★' : '☆'}</button>` : `<span class="star" aria-hidden="true">${starred.has(k) ? '★' : '·'}</span>`}<span>${esc(evLine(e))}${change}</span></li>`;
   }).join('')}</ul></li>`).join('');
 }
 let sceneKey = '';
@@ -937,12 +970,11 @@ function renderScene(): void {
 }
 function renderLog(): void {
   const s = run!.s; const log = root.querySelector('#log') as HTMLElement;
-  const byAge = new Map<number, typeof s.events>();
-  for (const e of s.events) { const a = byAge.get(e.age) ?? []; a.push(e); byAge.set(e.age, a); }
+  const byAge = logByAge(s);
   const ages = [...byAge.keys()].sort((a, b) => b - a);
   const LIMIT = 8; const shown = logAll ? ages : ages.slice(0, LIMIT);
-  log.innerHTML = logYearsHtml(byAge, shown, true);
-  log.querySelectorAll<HTMLButtonElement>('.star').forEach((b) => b.addEventListener('click', () => { const k = (b.parentElement as HTMLElement).dataset.k!; if (starred.has(k)) starred.delete(k); else starred.add(k); renderLog(); }));
+  log.innerHTML = logYearsHtml(byAge, shown, true, s);
+  log.querySelectorAll<HTMLButtonElement>('button.star').forEach((b) => b.addEventListener('click', () => { const k = (b.parentElement as HTMLElement).dataset.k!; if (starred.has(k)) starred.delete(k); else starred.add(k); renderLog(); }));
   const more = root.querySelector('#log-more') as HTMLElement;
   const lm = logMore(ages.length, LIMIT, logAll); more.hidden = lm.hidden; more.textContent = lm.expanded ? t('logLess') : t('logEarlier', { n: lm.earlier });
 }
@@ -1206,6 +1238,12 @@ function showChoice(): void {
     choiceResume = !r.paused; choiceSpeed = r.speed; r.paused = true; syncPause();
   }
   const o: ChoiceOffer = offers[0]!;
+  const forks = forkCompare(bundle(), r.s, o);
+  const optionFork = (op: string) => forks?.find((row) => row.opt === op);
+  const forkHtml = (op: string) => {
+    const row = optionFork(op);
+    return row ? `<span class="fork-cmp">${row.items.map((item) => `<span class="fc-row"><span class="fc-k">${esc(tMaybe(item.k))}</span><span class="fc-v">${esc(item.v)}</span></span>`).join('')}</span>` : '';
+  };
   const k = (p: string) => (p + o.id) as 'ct_hs';
   const cal = r.s.born.year + r.s.age;
   const fact = factFor(o.id, bundle().country(r.s.cur), nameOf(r.s.cur), cal, bundle().demography(r.s.born.iso), bundle().wpp);
@@ -1218,7 +1256,8 @@ function showChoice(): void {
   box.innerHTML = `<header class="dec-head"><span class="kicker">${esc(t(label))}</span><span class="mono small">${esc(t('years', { n: r.s.age }))} · ${cal}</span></header>
     <h2 tabindex="-1" id="choice-title" class="serif">${esc(t(k('ct_')))}</h2>${body ? `<p>${esc(body)}</p>` : ''}
     ${fact ? `<aside class="fact"><p>${esc(fact.text)}${fact.est ? ` <span class="badge">${esc(t('est'))}</span>` : ''}</p><p class="mono cite">${esc(t('factSrc'))}：${esc(fact.cite)}</p></aside>` : ''}
-    <div class="opts">${o.opts.map((op, i) => `<button class="opt${auto && op === pre ? ' pre' : ''}" data-opt="${op}"><span class="mono num">${i + 1}</span><span><b>${esc(tMaybe('o_' + o.id + '_' + op) || occN(op) || op)}</b><small>${esc(tMaybe('c_' + o.id + '_' + op) || minorChips(o.id, op))}</small></span></button>`).join('')}</div>
+    ${forks ? `<p class="fork-note">${esc(t('forkNote'))}</p>` : ''}
+    <div class="opts">${o.opts.map((op, i) => `<button class="opt${auto && op === pre ? ' pre' : ''}" data-opt="${op}"><span class="mono num">${i + 1}</span><span><b>${esc(optionFork(op)?.label || tMaybe('o_' + o.id + '_' + op) || occN(op) || op)}</b><small>${esc(tMaybe('c_' + o.id + '_' + op) || minorChips(o.id, op))}</small>${forkHtml(op)}</span></button>`).join('')}</div>
     ${auto ? `<div class="autobar" aria-hidden="true"><i id="auto-i"></i></div><div class="row"><button class="ghost small" id="auto-stop">${esc(t('autoStop'))}</button></div>` : `<div class="row"><button class="ghost small" id="auto-now">${esc(t('autoFromNow'))}</button></div>`}
     <div class="row dec-foot"><button class="link small muted" id="dec-min">${esc(t('minimise'))}</button></div>`; // v0.8.1: collapse is last and secondary (was first; easy to tap by mistake)
   box.hidden = false; activateChoice(box);
@@ -1760,8 +1799,7 @@ function epilogueHtml(s: LifeState): string {
   const mo = seeOff(s);
   const v = visited(s, index.countries.map((c) => c.iso));
   const mem = memorable(s, starred, BIG);
-  const byAge = new Map<number, LifeState['events']>();
-  for (const e of s.events) { const a = byAge.get(e.age) ?? []; a.push(e); byAge.set(e.age, a); }
+  const byAge = logByAge(s);
   const ages = [...byAge.keys()].sort((a, b) => a - b);
   return `<section class="card epilogue" id="epilogue"><h2 class="serif">${esc(t('epiTitle'))}</h2>
   <div class="epi-grid">
@@ -1771,7 +1809,7 @@ function epilogueHtml(s: LifeState): string {
     <div><h3 class="serif">${esc(t('sameSecTitle'))}</h3><ul id="dp-peers" class="peers"><li class="muted small">${esc(t('peersLoading'))}</li></ul></div>
   </div>
   <h3 class="serif">${esc(t('memTitle'))}</h3>${mem.length ? `<ol class="mem" id="dp-mem"${contentLangAttr()}>${mem.map((e) => `<li><span class="mono la">${esc(t('years', { n: e.age }))}</span> ${e.starred ? '★ ' : ''}${esc(evLine(e))}</li>`).join('')}</ol>` : `<p class="muted" id="dp-mem">${esc(t('memEmpty'))}</p>`}
-  <details class="full-log" id="dp-log"><summary class="serif">${esc(t('fullLogTitle'))} <small class="mono">${ages.length}</small></summary><ol class="log"${contentLangAttr()}>${logYearsHtml(byAge, ages, false)}</ol></details>
+  <details class="full-log" id="dp-log"><summary class="serif">${esc(t('fullLogTitle'))} <small class="mono">${ages.length}</small></summary><ol class="log"${contentLangAttr()}>${logYearsHtml(byAge, ages, false, s)}</ol></details>
 </section>`;
 }
 function finalMoments(s: LifeState, country: string, hap: { age: number } | undefined): { age: number; caption: string }[] {
