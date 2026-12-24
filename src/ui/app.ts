@@ -7,7 +7,7 @@ import { wppAt } from '../engine/life/fertility.ts';
 import { t, tMaybe, compact, locale, LANGS, LANG_NAMES, getLang, setLang, type Lang, eventText, esc, contentLangAttr, contentTranslated, countryName, money, moneyUsd, currencyOf, setMoneyCountry, pctText } from './i18n.ts';
 import { lifeMapTitle } from './lifemap-title.ts';
 import { lineChart } from './charts.ts';
-import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, type LifeConfig } from '../engine/life/sim.ts';
+import { drawBirth, newLife, advanceYear, applyAction, decisionQuote, rentalQuote, tableFor, pendingOffers, MORTGAGE_TERMS, readAutoRentalState, AUTO_RENTAL_LIFE_KEYS, AUTO_RENTAL_OPT_IN_VALUE, type LifeConfig } from '../engine/life/sim.ts';
 import { migrateSaveCfg, migrateSaveCfgL2, occById, occName, iloCell } from '../engine/life/occupation.ts';
 import { instName, instAt, labourNote, INST } from '../engine/life/institutions.ts';
 import { ending } from '../engine/life/ending.ts';
@@ -630,6 +630,35 @@ const closeMenu = () => {
   root.querySelector('#more')?.setAttribute('aria-expanded', 'false');
 };
 
+/** Same rental control in both annual settings and property panel; all changes replay as life actions. */
+function drawRentalControls(container: HTMLElement, r: Run, refresh: () => void): void {
+  const state = readAutoRentalState(r.s);
+  const modeLabel = { off: state.optedIn ? 'arPaused' : 'arOff', paused: 'arPaused', manual: 'arManual', auto: 'arAuto' } as const;
+  const labels = { none: 'arNone', opportunity: 'arOpportunity', property: 'arProperty' } as const;
+  container.innerHTML = `<h3>${esc(t('arTitle'))}</h3>
+    <p class="rental-status" role="status"><strong>${esc(t(modeLabel[state.mode]))}</strong> · ${esc(t('arHolding', { count: r.s.rental ? 1 : 0 }))}</p>
+    <p class="muted small" id="ar-intro">${esc(t(state.optedIn ? 'arContractNote' : 'arIntro'))}</p>
+    <label class="ar-toggle"><input id="ar-enable" type="checkbox" aria-describedby="ar-intro"${state.moduleEnabled ? ' checked' : ''}> ${esc(t('arEnable'))}</label>
+    ${state.optedIn ? `<label class="rental-method"><span>${esc(t('arPreference'))}</span><select id="ar-preference">${Object.entries(labels).map(([v,label]) => `<option value="${v}"${state.preference === v ? ' selected' : ''}>${esc(t(label))}</option>`).join('')}</select></label>
+      ${state.preference === 'none' && !r.s.rental ? `<p class="muted small">${esc(t('arNoInterest'))}</p>` : ''}
+      <div class="row"><button class="ghost" id="ar-control">${esc(t(state.lockedByPlayer ? 'arHandBack' : 'arTakeOver'))}</button></div>` : ''}`;
+  const dispatch = (key: string, value: string, focus: string) => {
+    if (run !== r || r.s.death) return;
+    decide({ t: 'life', age: r.s.age, key, value });
+    refresh();
+    container.ownerDocument.getElementById(focus)?.focus();
+  };
+  const enable = container.querySelector<HTMLInputElement>('#ar-enable')!;
+  enable.addEventListener('change', () => dispatch(state.optedIn ? AUTO_RENTAL_LIFE_KEYS.module : AUTO_RENTAL_LIFE_KEYS.optIn,
+    state.optedIn ? (enable.checked ? 'on' : 'off') : AUTO_RENTAL_OPT_IN_VALUE, 'ar-enable'));
+  container.querySelector<HTMLSelectElement>('#ar-preference')?.addEventListener('change', (e) => {
+    dispatch(AUTO_RENTAL_LIFE_KEYS.preference, (e.currentTarget as HTMLSelectElement).value, 'ar-preference');
+  });
+  container.querySelector('#ar-control')?.addEventListener('click', () => {
+    dispatch(state.lockedByPlayer ? AUTO_RENTAL_LIFE_KEYS.handBack : AUTO_RENTAL_LIFE_KEYS.manualLock, 'on', 'ar-control');
+  });
+}
+
 /** Integrated auto-mode settings: auto-choice + contextual annual planning modules. */
 function autoPlanSheet(): void {
   const r = run;
@@ -653,7 +682,7 @@ function autoPlanSheet(): void {
     <fieldset aria-label="${esc(t('autoLifeModules'))}">
       ${modules.map(([key, label]) => `<div><label><input id="ap-${key}" type="checkbox"> ${esc(t(label))}</label></div>`).join('')}
       <p id="auto-invest-handback" hidden><button id="auto-invest-return" class="ghost">${esc(t('autoLifeHandback'))}</button></p>
-    </fieldset><div class="cta-row"><button id="auto-plan-close" class="primary">${esc(t('autoLifeClose'))}</button></div>`;
+    </fieldset><section class="ar-controls" id="ar-plan"></section><div class="cta-row"><button id="auto-plan-close" class="primary">${esc(t('autoLifeClose'))}</button></div>`;
   const toggles = ['autoPlan', 'autoInvest', 'autoHouse', 'autoLifestyle', 'autoCareer', 'autoJobAuto'] as const;
   const choiceInput = d.querySelector<HTMLInputElement>('#ap-autoChoice')!;
   const update = () => {
@@ -667,6 +696,7 @@ function autoPlanSheet(): void {
     d.querySelector<HTMLFieldSetElement>('fieldset')!.disabled = !enabled;
     d.querySelector<HTMLInputElement>('#ap-autoJobAuto')!.disabled = !enabled || settings.autoCareer === 'off';
     d.querySelector<HTMLElement>('#auto-invest-handback')!.hidden = r.s.flags.autoInvestManual !== true;
+    drawRentalControls(d.querySelector<HTMLElement>('#ar-plan')!, r, update);
   };
   choiceInput.addEventListener('change', () => {
     pref.set(K_AUTO, choiceInput.checked ? '1' : '0');
@@ -1471,9 +1501,9 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
     d.innerHTML = `<h2 class="serif" id="rental-title" tabindex="-1">${esc(t('rentalTitle'))}</h2>${
       review ? `<section class="rental-review"><h3 tabindex="-1" id="rental-review-title">${esc(t(review === 'buy' ? 'rentalBuyReview' : 'rentalSellReview'))}</h3>
         ${review === 'buy' ? facts([['rentalMethod', t(term ? 'rentalMortgage' : 'rentalCash')], ['rentalPayNow', money(quote.down)], ['rentalCashAfter', money(quote.cashAfter)]]) : facts([['rentalSaleNet', money(sale)]])}
-        <p>${esc(t(reviewCopy))}</p></section><div class="row"><button id="rental-back">${esc(t('cancel'))}</button><button class="primary" id="rental-confirm">${esc(t(review === 'buy' ? 'rentalBuyNow' : 'rentalSellNow'))}</button></div>`
+        <p>${esc(t(reviewCopy))}</p>${readAutoRentalState(s).optedIn ? `<p class="muted small">${esc(t('arManualTrade'))}</p>` : ''}</section><div class="row"><button id="rental-back">${esc(t('cancel'))}</button><button class="primary" id="rental-confirm">${esc(t(review === 'buy' ? 'rentalBuyNow' : 'rentalSellNow'))}</button></div>`
       : owned ? `<p class="muted">${esc(t('rentalIntro'))} ${esc(nameOf(owned.country))}</p>${ownerLedger}
-        ${owned.lastCashflow === undefined ? `<p class="muted">${esc(t('rentalPending'))}</p>` : ''}${owned.missed ? `<p class="warn">${esc(t('rentalDelinquent'))}</p>` : ''}
+        ${owned.lastCashflow === undefined ? `<p class="muted">${esc(t(s.events.some(e => e.id === 'autoRentalBuy' && e.age === s.age - 1) ? 'arEndYear' : 'rentalPending'))}</p>` : ''}${owned.missed ? `<p class="warn">${esc(t('rentalDelinquent'))}</p>` : ''}
         <div class="row"><button id="rental-close">${esc(t('close'))}</button><button id="rental-sell" class="primary">${esc(t('rentalSell'))}</button></div>` :
         `<p class="muted">${esc(t('rentalIntro'))}</p>
         ${canQuote ? `<label class="rental-method" for="rental-term"><span>${esc(t('rentalMethod'))}</span>
@@ -1485,6 +1515,12 @@ function rentalSheet(r: Run, wasRunning: boolean): void {
         ])}<p class="muted small">${esc(t('rentalAssumptions'))}</p></section>` : ''}
         ${reason ? `<p class="warn" id="rental-why" role="status">${esc(reason)}</p>` : ''}
         <div class="row"><button id="rental-close">${esc(t('close'))}</button><button class="primary" id="rental-buy"${quote.ok ? '' : ' disabled aria-describedby="rental-why"'}>${esc(t('rentalBuy'))}</button></div>`}`;
+    if (!review) {
+      const controls = document.createElement('section');
+      controls.className = 'ar-controls';
+      d.querySelector('#rental-title')!.after(controls);
+      drawRentalControls(controls, r, () => draw());
+    }
     d.querySelector<HTMLSelectElement>('#rental-term')?.addEventListener('change', (e) => {
       term = (e.currentTarget as HTMLSelectElement).value === '0' ? 0 : 30; draw('#rental-term');
     });

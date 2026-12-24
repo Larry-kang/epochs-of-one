@@ -9,6 +9,132 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"arTitle": [
+ "出租房自動管理",
+ "Automatic rental management",
+ "賃貸物件の自動管理",
+ "임대 주택 자동 관리",
+ "Tự động quản lý nhà cho thuê"
+],
+"arEnable": [
+ "啟用出租房自動管理",
+ "Enable rental automation",
+ "賃貸物件の自動管理を有効にする",
+ "임대 주택 자동 관리 켜기",
+ "Bật tự động quản lý nhà cho thuê"
+],
+"arIntro": [
+ "最多一戶，角色不一定有購屋意願。啟用後可調整偏好，仍須通過財務條件；較晚啟用可能沒有合法購買時機。",
+ "One rental at most. Your character may not want to buy; you can change their preference after enabling. Financial checks still apply, and late activation may leave no eligible buying window.",
+ "賃貸物件は最大1戸です。購入を希望しない人物もいます。有効化後に好みを変更できます。資金条件を満たす必要があり、開始が遅いと購入機会がない場合があります。",
+ "임대 주택은 한 채까지입니다. 인물이 구매를 원하지 않을 수도 있습니다. 켠 뒤 선호를 바꿀 수 있습니다. 재정 조건은 그대로 적용되며 늦게 켜면 구매할 시기가 없을 수도 있습니다.",
+ "Tối đa một nhà cho thuê. Nhân vật có thể không muốn mua; bạn có thể đổi sở thích sau khi bật. Vẫn phải đủ điều kiện tài chính, và nếu bật muộn có thể không còn cơ hội mua."
+],
+"arOff": [
+ "未啟用自動管理",
+ "Automation off",
+ "自動管理オフ",
+ "자동 관리 꺼짐",
+ "Tắt tự động quản lý"
+],
+"arPaused": [
+ "暫停自動管理",
+ "Automation paused",
+ "自動管理を一時停止中",
+ "자동 관리 일시 정지",
+ "Tạm dừng tự động quản lý"
+],
+"arManual": [
+ "由我管理",
+ "Managed by me",
+ "自分で管理",
+ "직접 관리",
+ "Tôi tự quản lý"
+],
+"arAuto": [
+ "自動管理中",
+ "Managed automatically",
+ "自動管理中",
+ "자동 관리 중",
+ "Đang tự động quản lý"
+],
+"arPreference": [
+ "房產投資偏好",
+ "Rental investment preference",
+ "不動産投資の好み",
+ "부동산 투자 선호",
+ "Sở thích đầu tư nhà cho thuê"
+],
+"arNone": [
+ "不偏好",
+ "Not interested",
+ "購入を希望しない",
+ "선호하지 않음",
+ "Không ưu tiên"
+],
+"arOpportunity": [
+ "有機會才買",
+ "Opportunistic",
+ "条件が良ければ購入",
+ "기회가 좋을 때 구매",
+ "Mua khi có cơ hội"
+],
+"arProperty": [
+ "偏好房產",
+ "Property-oriented",
+ "不動産を優先",
+ "부동산 선호",
+ "Ưu tiên nhà đất"
+],
+"arTakeOver": [
+ "接管出租房",
+ "Take over rental management",
+ "賃貸管理を引き継ぐ",
+ "임대 관리 직접 맡기",
+ "Tiếp quản nhà cho thuê"
+],
+"arHandBack": [
+ "交還自動管理",
+ "Return to automation",
+ "自動管理に戻す",
+ "자동 관리로 돌리기",
+ "Trả lại cho tự động quản lý"
+],
+"arContractNote": [
+ "管理權切換不會取消租金或房貸，也不會立即買賣。",
+ "Changing control does not cancel rent or debt or trigger an immediate trade.",
+ "管理の切替は賃料やローンを取り消さず、即時売買も行いません。",
+ "관리 방식 변경은 임대료나 대출을 취소하거나 즉시 거래하지 않습니다.",
+ "Đổi quyền quản lý không hủy tiền thuê, khoản vay hay giao dịch ngay."
+],
+"arManualTrade": [
+ "確認成交後，出租房管理權會交給你；取消不會改變設定。",
+ "A completed trade gives you control; canceling leaves settings unchanged.",
+ "売買成立後は自分で管理します。キャンセルしても設定は変わりません。",
+ "거래가 완료되면 직접 관리합니다. 취소하면 설정은 바뀌지 않습니다.",
+ "Giao dịch thành công sẽ chuyển quyền quản lý cho bạn; hủy không đổi cài đặt."
+],
+"arHolding": [
+ "持有出租房：{count}/1",
+ "Rentals held: {count}/1",
+ "賃貸物件：{count}/1戸",
+ "보유 임대 주택: {count}/1채",
+ "Nhà cho thuê đang sở hữu: {count}/1"
+],
+"arEndYear": [
+ "年底購入，次年開始計租。",
+ "Bought at year-end; rent starts next year.",
+ "年末に購入したため、翌年から賃料を計上します。",
+ "연말에 구입했으므로 임대료는 다음 해부터 반영됩니다.",
+ "Mua vào cuối năm; tiền thuê được tính từ năm sau."
+],
+"arNoInterest": [
+ "此角色目前不偏好出租房，不會自動買入。可調整偏好或手動購買。",
+ "This character does not prefer rental property and will not auto-buy. Change the preference or buy manually.",
+ "この人物は賃貸物件を希望せず、自動購入しません。好みを変更するか手動購入できます。",
+ "이 인물은 임대 주택을 선호하지 않아 자동으로 사지 않습니다. 선호를 바꾸거나 직접 살 수 있습니다.",
+ "Nhân vật này không ưu tiên nhà cho thuê nên sẽ không tự mua. Hãy đổi sở thích hoặc mua thủ công."
+],
 "autoLifeTitle": [
  "自動人生設定",
  "Annual life plan",
