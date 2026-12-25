@@ -9,6 +9,69 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"wakeLabel": [
+ "螢幕常亮",
+ "Keep screen awake",
+ "画面の常時点灯",
+ "화면 켜짐 유지",
+ "Giữ màn hình sáng"
+],
+"wakeAuto": [
+ "自動（自動人生進行時）",
+ "Auto (automatic life)",
+ "自動（自動プレイ）",
+ "자동 (자동 인생)",
+ "Tự động (tự động chơi)"
+],
+"wakeOn": [
+ "遊戲中常亮",
+ "On while playing",
+ "プレイ中は常時点灯",
+ "플레이 중 계속 켜기",
+ "Bật khi đang chơi"
+],
+"wakeOff": [
+ "關閉",
+ "Off",
+ "オフ",
+ "끄기",
+ "Tắt"
+],
+"wakeIdle": [
+ "目前未常亮",
+ "Screen wake lock inactive",
+ "画面の常時点灯は停止中",
+ "화면 켜짐 유지 비활성",
+ "Chưa giữ màn hình sáng"
+],
+"wakeRequesting": [
+ "正在請求常亮權限…",
+ "Requesting screen wake lock…",
+ "画面の常時点灯を要求中…",
+ "화면 켜짐 유지 요청 중…",
+ "Đang yêu cầu giữ màn hình sáng…"
+],
+"wakeActive": [
+ "螢幕常亮已啟用",
+ "Screen wake lock active",
+ "画面の常時点灯が有効",
+ "화면 켜짐 유지 활성",
+ "Đang giữ màn hình sáng"
+],
+"wakeUnsupported": [
+ "此瀏覽器不支援螢幕常亮",
+ "Screen wake lock not supported",
+ "このブラウザーは画面の常時点灯に非対応",
+ "이 브라우저는 화면 켜짐 유지를 지원하지 않음",
+ "Trình duyệt không hỗ trợ giữ màn hình sáng"
+],
+"wakeUnavailable": [
+ "未能維持常亮（可能為省電模式）",
+ "Screen wake lock unavailable (possibly power saving)",
+ "画面の常時点灯が利用できません（省電力モードの可能性）",
+ "화면 켜짐 유지 불가 (절전 모드일 수 있음)",
+ "Không thể giữ màn hình sáng (có thể đang tiết kiệm pin)"
+],
 "arDecision": [
  "上次年度判斷",
  "Last annual decision",

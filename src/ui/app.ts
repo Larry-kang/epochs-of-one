@@ -51,6 +51,7 @@ import { playEnding, type EndingIn } from './ending.ts';
 import { seeOff, hobbies, visited, memorable, type Mourner } from './logic/epilogue.ts';
 import { sceneSpec, sceneSvg } from './logic/scene.ts';
 import { parseTheme, nextTheme } from './logic/theme.ts';
+import { createWakeLock, parseWakeMode, wantedWakeLock, type WakeStatus } from './logic/wake-lock.ts';
 import { journalKey, parseJournal, setEntry, entries } from './logic/journal.ts';
 import { milestonesIn } from './logic/milestones.ts';
 import { playCue, setSfx, sfxOn } from './sfx.ts';
@@ -78,6 +79,44 @@ let logAll = false;
 const K_AUTO = `${APP.storagePrefix}.auto.v1`, K_SPEED = `${APP.storagePrefix}.speed.v1`;
 const pref = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const autoOn = () => pref.get(K_AUTO) === '1';
+const K_WAKE = `${APP.storagePrefix}.wake.v1`;
+let wakeMode = parseWakeMode(pref.get(K_WAKE));
+let wakeInLife = false, pageHidden = false;
+let wakeAutoState: LifeState | undefined, wakeAnnual = false;
+const wakeMessages: Record<WakeStatus, Parameters<typeof t>[0]> = {
+  idle: 'wakeIdle', requesting: 'wakeRequesting', active: 'wakeActive', unsupported: 'wakeUnsupported', unavailable: 'wakeUnavailable',
+};
+const wakeLock = createWakeLock(navigator.wakeLock ? () => navigator.wakeLock.request('screen') : undefined, renderWakeStatus);
+function renderWakeStatus(): void {
+  const status = document.querySelector<HTMLElement>('#wake-status');
+  if (!status) return;
+  const state = wakeLock.status();
+  status.dataset.wakeStatus = state;
+  status.textContent = t(wakeMessages[state]);
+}
+function syncWake(): void {
+  const s = run?.s;
+  if (s !== wakeAutoState) {
+    wakeAutoState = s;
+    wakeAnnual = !!s && lifestyleAt(s.actions, s.age).autoPlan === 'on';
+  }
+  const alive = wakeInLife && !!run && !run.s.death;
+  const choosingAutomatically = alive && !userPaused && autoOn() && !!root.querySelector('#choice:not([hidden]) .autobar');
+  const automaticRunning = alive && ((!run!.paused && (autoOn() || wakeAnnual)) || choosingAutomatically);
+  wakeLock.update(wantedWakeLock(wakeMode, alive, automaticRunning), !pageHidden && document.visibilityState === 'visible');
+}
+document.addEventListener('visibilitychange', syncWake);
+window.addEventListener('pagehide', () => { pageHidden = true; syncWake(); });
+window.addEventListener('pageshow', () => { pageHidden = false; syncWake(); });
+function wakeSetting(): string {
+  const options = [['auto', 'wakeAuto'], ['on', 'wakeOn'], ['off', 'wakeOff']] as const;
+  return `<div class="wake-setting"><label for="wake-mode">${esc(t('wakeLabel'))}</label><select id="wake-mode" aria-describedby="wake-status">${options.map(([mode, key]) => `<option value="${mode}"${mode === wakeMode ? ' selected' : ''}>${esc(t(key))}</option>`).join('')}</select><span class="wake-status small" id="wake-status" role="status" data-wake-status="${wakeLock.status()}">${esc(t(wakeMessages[wakeLock.status()]))}</span></div>`;
+}
+document.addEventListener('change', (e) => {
+  const el = e.target as HTMLSelectElement;
+  if (el.id !== 'wake-mode') return;
+  wakeMode = parseWakeMode(el.value); pref.set(K_WAKE, wakeMode); syncWake(); renderWakeStatus();
+});
 const K_THEME = `${APP.storagePrefix}.theme.v1`;
 const theme = () => parseTheme(pref.get(K_THEME));
 function applyTheme(): void { const v = theme(); if (v === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = v; }
@@ -194,6 +233,8 @@ function view(html: string, focusSel = 'h1'): void {
   // Keep the initialized radios and their event listeners across view renders.
   if (menuSkin) skinToolbar?.append(menuSkin);
   root.innerHTML = html;
+  wakeInLife = !!root.querySelector('#topbar');
+  syncWake(); renderWakeStatus();
   const homeKicker = root.querySelector('.home .kicker-line');
   if (homeKicker) skinToolbar?.prepend(homeKicker);
   placeSkinSwitch();
@@ -545,7 +586,7 @@ function lifeView(): void {
     </div>
     <button class="pill" id="skip-dec">${esc(t('skipDecision'))} »</button>
     ${musicBtn()}<div class="menu-wrap"><button class="pill" id="more" aria-haspopup="true" aria-expanded="false" aria-label="${esc(t('moreMenu'))}">⋯</button>
-      <div class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="auto-plan-m">${esc(t('autoLifeTitle'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</div></div>
+      <div class="menu" id="menu" hidden><button id="skip">${esc(t('skip'))}</button><button id="auto-m">${esc(t('autoLabel'))}</button><button id="auto-plan-m">${esc(t('autoLifeTitle'))}</button><button id="skip-dec-m">${esc(t('skipDecision'))}</button><button id="journal-m">${esc(t('journal'))}</button><button id="tree-m">${esc(t('familyTree'))}</button>${themeBtn()}${musicBtn()}${sfxBtn()}${wakeSetting()}<button id="leave">${esc(t('leave'))}</button>${langPicker()}</div></div>
   </div>
 </header>
 <div class="scene-banner" id="scene"></div>
@@ -596,7 +637,7 @@ function lifeView(): void {
       if (nextOn && settings.autoPlan !== 'on') decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'on' });
       else if (!nextOn && settings.autoPlan === 'on') decide({ t: 'life', age: run.s.age, key: 'autoPlan', value: 'off' });
     }
-    closeMenu();
+    syncWake(); closeMenu();
   };
   on('#auto', toggleAuto); on('#auto-m', toggleAuto);
   on('#auto-plan-m', () => { closeMenu(); autoPlanSheet(); });
@@ -807,7 +848,7 @@ function showAutoJob(): boolean {
   return true;
 }
 
-function syncPause(): void { const b = root.querySelector('#pause') as HTMLElement | null; if (b && run) b.textContent = t(run.paused ? 'resume' : 'pause'); }
+function syncPause(): void { const b = root.querySelector('#pause') as HTMLElement | null; if (b && run) b.textContent = t(run.paused ? 'resume' : 'pause'); syncWake(); }
 function togglePause(): void { const r = run!; r.paused = !r.paused; userPaused = r.paused; r.skipping = false; r.last = performance.now(); syncPause(); persist(); }
 function setSpeed(x: Speed): void {
   const r = run!; r.speed = x; pref.set(K_SPEED, String(x));
@@ -865,6 +906,7 @@ function onKey(e: KeyboardEvent): void {
 function loop(): void {
   const r = run!;
   r.raf = requestAnimationFrame((now) => {
+    syncWake(); // catches panels that pause/resume without syncPause; the controller is edge-triggered.
     const dt = Math.min((now - r.last) / 1000, 1);
     r.last = now;
     // v0.8.1 auto-choice watchdog: overlapping prompts (bridge-loan panel + decision card) could restore each other's paused
@@ -1739,6 +1781,7 @@ async function reopen(l: PastLife): Promise<void> {
 
 // ---------- final moments (E1) + death record (E2) + share (E4)
 function death(withEnding = false, reopened = false, rec?: PastRecord): void {
+  syncWake();
   const r = run!; const s = r.s; const d = s.death!; setMoneyCountry(s.born.iso);
   cancelAnimationFrame(r.raf);
   clearTimeout(autoTimer);

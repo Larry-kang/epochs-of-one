@@ -164,6 +164,11 @@ blockquote { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--g
 .menu { position: absolute; right: 0; top: 38px; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; display: flex; flex-direction: column; min-width: 180px; box-shadow: 0 6px 20px rgba(0,0,0,.12); z-index: 30; }
 .menu[hidden] { display: none; }
 .menu button { border: none; border-radius: 0; justify-content: flex-start; }
+.wake-setting { display: grid; gap: 5px; width: min(220px, calc(100vw - 32px)); max-width: 100%; padding: 8px 10px; border-top: 1px solid var(--rule); }
+.wake-setting label { font-size: 13px; color: var(--ink); }
+.wake-setting select { width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 13px; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 6px; }
+.wake-setting select:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+.wake-status { color: var(--ink2); overflow-wrap: anywhere; }
 .play { display: grid; grid-template-columns: 24% 1fr 28%; gap: 24px; align-items: start; }
 .play > aside, .play > main { display: grid; gap: 20px; min-width: 0; }
 .idcard { padding: 0; overflow: hidden; }
