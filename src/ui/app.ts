@@ -1,5 +1,6 @@
 // Single-page UI (batch 1 layout): home → roll → birth record → play → final moments → death record (+ about).
 // Vanilla TS, no framework. All copy lives in the one translation table src/content/i18n/table.json.
+import { biographyFor, biographyMarkup, mountBiography } from './ai-biography.ts';
 import { applyUpdate, type SwLike } from './update.ts';
 import { APP, NOW_YEAR, ENGINE_VERSION, APP_VERSION, BTC_FUTURE_DAMPENED } from '../config.ts';
 import { loadIndex, preloadDemography, bundle, loadFinance, loadWpp, wppLoaded } from './data.ts';
@@ -1791,6 +1792,7 @@ function death(withEnding = false, reopened = false, rec?: PastRecord): void {
   const peers = rec ? [] : companions(bundle(), s, PARAMS.companionsN.value, contentEvents);
   const rk = rec?.rk ?? ranks(me, peers);
   const nPeers = rec ? peersN : peers.length;
+  const biography = biographyFor(s, rk.finalNetWorth);
   if (!reopened) {
     clearSave();
     addPastLife({ id: s.id, seed: s.seed, iso: s.born.iso, name: `${pn(s.name.full)}（${nameOf(s.born.iso)}）`, year: s.born.year, age: d.age, netWorth: me.finalNetWorth, at: s.born.year + d.age, cfg: r.cfg, years: s.years.length, actions: s.actions.filter((a) => 'age' in a), paceMin: r.paceMin, rec: { rk, peersN: peers.length } });
@@ -1850,6 +1852,7 @@ ${sharedLife ? `<p class="card replay-banner" id="replay-banner" role="status">$
   </div>
 </article>
 <div class="dp-actions"><button class="ghost" id="share-open">${esc(t('shareOpen'))}</button><button class="ghost" id="replay-end">${esc(t('endReplay'))}</button></div>
+${biographyMarkup(biography)}
 <section class="card compare" id="compare" aria-live="polite"><h2 class="serif">${esc(t('cmpTitle'))}</h2><label class="small">${esc(t('cmpPick'))} <select id="cmp-country">${cmpOptions}</select></label><div id="cmp-body"></div><p class="muted small">${esc(t('cmpSrc'))}</p></section>
 ${epilogueHtml(s)}
 <section class="card after">
@@ -1878,6 +1881,7 @@ ${lineChart(s.years.map((y) => y.income), { label: t('chartIncome'), color: '#B8
 <div class="row end-row"><button class="cta" id="again">${esc(t('again'))} <span aria-hidden="true">→</span></button><button class="ghost" id="home">${esc(t('home'))}</button></div>
 <div class="sticky-foot"><button class="ghost" id="share-foot">${esc(t('shareOpen'))}</button><button class="cta" id="again-foot">${esc(t('again'))}</button></div>
 </div>`);
+  mountBiography(root, biography);
   // v0.13.0: fill the compare card (WPP data loads in the background; '—' until then)
   const drawCompare = (): void => {
     const w = wppLoaded();
