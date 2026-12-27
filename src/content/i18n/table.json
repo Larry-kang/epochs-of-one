@@ -9,6 +9,83 @@
 "note": "One translation table for every string in the app. Columns follow `langs`; null = not translated yet (falls back to en, then zh-TW for UI; content falls back to zh-TW).",
 "strings": {
 "ui": {
+"aiBioTitle": [
+ "AI 人物小傳",
+ "AI life biography",
+ "AI人物小伝",
+ "AI 인물 이야기",
+ "Tiểu sử AI"
+],
+"aiBioNotice": [
+ "以這位虛構角色的生平摘要生成繁體中文小傳。點擊後才會連線驗證，結果僅供遊戲娛樂。",
+ "Generates a Traditional Chinese biography from this fictional character's life summary. Verification connects only after you click. For entertainment only.",
+ "この架空人物の生涯の要約から繁体字中国語の小伝を生成します。クリックした後にのみ認証に接続します。娯楽用です。",
+ "가상 인물의 생애 요약으로 번체 중국어 이야기를 생성합니다. 클릭한 뒤에만 인증을 위해 연결합니다. 오락용입니다.",
+ "Tạo tiểu sử bằng tiếng Trung phồn thể từ tóm tắt cuộc đời nhân vật hư cấu. Chỉ kết nối xác minh sau khi bạn bấm. Chỉ để giải trí."
+],
+"aiBioGenerate": [
+ "生成這一生的人物小傳",
+ "Generate life biography",
+ "この人生の小伝を生成",
+ "이 생애 이야기 생성",
+ "Tạo tiểu sử cuộc đời"
+],
+"aiBioUnsupported": [
+ "這段人生尚不支援生成小傳，結算及分享功能不受影響。",
+ "This life is not supported for biography generation. The record and sharing still work.",
+ "この人生は小伝生成の対象外です。記録と共有には影響しません。",
+ "이 생애는 이야기 생성 대상이 아닙니다. 기록과 공유는 그대로 이용할 수 있습니다.",
+ "Cuộc đời này chưa được hỗ trợ tạo tiểu sử. Ghi chép và chia sẻ vẫn hoạt động."
+],
+"aiBioVerify": [
+ "正在準備驗證，請稍候。",
+ "Preparing verification. Please wait.",
+ "認証の準備中です。お待ちください。",
+ "인증 준비 중입니다. 잠시 기다려 주세요.",
+ "Đang chuẩn bị xác minh. Vui lòng chờ."
+],
+"aiBioVerificationFailed": [
+ "驗證未完成，請稍後重試。",
+ "Verification was not completed. Try again later.",
+ "認証が完了しませんでした。後でもう一度お試しください。",
+ "인증을 완료하지 못했습니다. 나중에 다시 시도하세요.",
+ "Xác minh chưa hoàn tất. Hãy thử lại sau."
+],
+"aiBioLoading": [
+ "正在生成人物小傳，請稍候。",
+ "Generating the biography. Please wait.",
+ "小伝を生成しています。お待ちください。",
+ "이야기를 생성 중입니다. 잠시 기다려 주세요.",
+ "Đang tạo tiểu sử. Vui lòng chờ."
+],
+"aiBioReady": [
+ "AI 生成的小傳，可能不完全準確。",
+ "AI-generated biography; it may not be entirely accurate.",
+ "AI生成の小伝です。内容が正確とは限りません。",
+ "AI가 생성한 이야기로, 완전히 정확하지 않을 수 있습니다.",
+ "Tiểu sử do AI tạo, có thể không hoàn toàn chính xác."
+],
+"aiBioLimited": [
+ "目前生成次數已達上限，請稍後再試。",
+ "The generation limit has been reached. Try again later.",
+ "生成回数の上限に達しました。後でもう一度お試しください。",
+ "생성 한도에 도달했습니다. 나중에 다시 시도하세요.",
+ "Đã đạt giới hạn tạo. Hãy thử lại sau."
+],
+"aiBioUnavailable": [
+ "AI 人物小傳目前尚未開放或暫停服務。",
+ "AI biography is currently unavailable.",
+ "AI小伝は現在ご利用いただけません。",
+ "현재 AI 이야기 서비스를 이용할 수 없습니다.",
+ "Tiểu sử AI hiện chưa khả dụng."
+],
+"aiBioFailed": [
+ "無法生成小傳，請稍後重試。遊戲紀錄不受影響。",
+ "Could not generate the biography. Try again later. Your game record is unchanged.",
+ "小伝を生成できませんでした。後でお試しください。ゲームの記録に影響はありません。",
+ "이야기를 생성하지 못했습니다. 나중에 다시 시도하세요. 게임 기록에는 영향이 없습니다.",
+ "Không thể tạo tiểu sử. Hãy thử lại sau. Ghi chép trò chơi không bị ảnh hưởng."
+],
 "wakeLabel": [
  "螢幕常亮",
  "Keep screen awake",

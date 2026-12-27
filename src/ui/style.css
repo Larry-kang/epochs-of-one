@@ -493,3 +493,9 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
 .ar-controls .row { flex-wrap: wrap; }
 .ar-controls button { min-height: 44px; max-width: 100%; white-space: normal; }
 #auto-plan-sheet { box-sizing: border-box; overflow-y: auto; }
+
+/* Optional biography is ordinary document flow; external text never controls markup. */
+.ai-biography { min-width: 0; overflow-wrap: anywhere; }
+.ai-biography #ai-biography-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-biography #ai-biography-challenge { min-width: 0; max-width: 100%; }
+.ai-biography button { min-height: 44px; }
