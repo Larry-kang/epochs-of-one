@@ -75,11 +75,11 @@ describe('Cloudflare Pages public/_headers', () => {
     expect(dirs.get('base-uri')).toEqual(["'self'"]);
     expect(csp).not.toContain('unsafe-eval');
     // Only the explicit biography gateway and Turnstile origins may be contacted.
-    expect(dirs.get('script-src')).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(dirs.get('script-src')).toEqual(["'self'", 'https://challenges.cloudflare.com', 'https://static.cloudflareinsights.com']);
     expect(dirs.get('connect-src')).toEqual(["'self'", 'https://ai.larrykang.com', 'https://challenges.cloudflare.com']);
     expect(dirs.get('frame-src')).toEqual(['https://challenges.cloudflare.com']);
     expect([...csp.matchAll(/https?:[^;\s]+/g)].map(m => m[0]).sort())
-      .toEqual(['https://ai.larrykang.com', ...Array(3).fill('https://challenges.cloudflare.com')].sort());
+      .toEqual(['https://ai.larrykang.com', 'https://static.cloudflareinsights.com', ...Array(3).fill('https://challenges.cloudflare.com')].sort());
     expect(csp).not.toContain('*');
   });
 

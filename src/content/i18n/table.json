@@ -17,11 +17,32 @@
  "Tiểu sử AI"
 ],
 "aiBioNotice": [
- "以這位虛構角色的生平摘要生成繁體中文小傳。點擊後才會連線驗證，結果僅供遊戲娛樂。",
- "Generates a Traditional Chinese biography from this fictional character's life summary. Verification connects only after you click. For entertainment only.",
- "この架空人物の生涯の要約から繁体字中国語の小伝を生成します。クリックした後にのみ認証に接続します。娯楽用です。",
- "가상 인물의 생애 요약으로 번체 중국어 이야기를 생성합니다. 클릭한 뒤에만 인증을 위해 연결합니다. 오락용입니다.",
- "Tạo tiểu sử bằng tiếng Trung phồn thể từ tóm tắt cuộc đời nhân vật hư cấu. Chỉ kết nối xác minh sau khi bạn bấm. Chỉ để giải trí."
+ "功能開放時，結算會自動以這位虛構角色的生平摘要生成繁體中文小傳。若需驗證，可稍後手動重試。僅供遊戲娛樂。",
+ "When enabled, settlement automatically generates a Traditional Chinese biography from this fictional life summary. If verification is needed, you can retry manually. For entertainment only.",
+ "機能が有効な場合、決算画面で架空人物の生涯の要約から繁体字中国語の小伝を自動生成します。認証が必要な場合は手動で再試行できます。娯楽用です。",
+ "기능이 켜져 있으면 결산 화면에서 가상 인물의 생애 요약으로 번체 중국어 이야기를 자동 생성합니다. 인증이 필요하면 직접 다시 시도할 수 있습니다. 오락용입니다.",
+ "Khi được bật, màn kết toán tự động tạo tiểu sử tiếng Trung phồn thể từ tóm tắt cuộc đời hư cấu. Nếu cần xác minh, bạn có thể thử lại thủ công. Chỉ để giải trí."
+],
+"aiBioLocalNotice": [
+ "這是保存在此瀏覽器的繁體中文虛構小傳，重看不需連線。",
+ "This fictional Traditional Chinese biography is saved in this browser. No connection is needed to read it again.",
+ "この架空人物の繁体字中国語の小伝はブラウザ内に保存されています。再読に通信は不要です。",
+ "이 가상 인물의 번체 중국어 이야기는 이 브라우저에 저장되어 있습니다. 다시 읽을 때 연결이 필요 없습니다.",
+ "Tiểu sử hư cấu bằng tiếng Trung phồn thể được lưu trong trình duyệt này. Có thể đọc lại mà không cần kết nối."
+],
+"aiBioHallView": [
+ "查看人物小傳",
+ "View life biography",
+ "人物小伝を見る",
+ "인물 이야기 보기",
+ "Xem tiểu sử"
+],
+"aiBioHallHide": [
+ "收合人物小傳",
+ "Hide life biography",
+ "人物小伝を閉じる",
+ "인물 이야기 접기",
+ "Ẩn tiểu sử"
 ],
 "aiBioGenerate": [
  "生成這一生的人物小傳",

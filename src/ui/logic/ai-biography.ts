@@ -63,6 +63,32 @@ export function readBiography(storage: Pick<Storage, 'getItem'>, fields: Biograp
 export function writeBiography(storage: Pick<Storage, 'setItem'>, fields: BiographyFields, text: string): void {
   try { if (validText(text)) storage.setItem(biographyKey(fields), text); } catch { /* optional cache in private/quota-limited browsing */ }
 }
+// A separate local pointer binds the exact persisted replay recipe to the existing
+// v1 biography key. Same seed with different decisions must not show a wrong life.
+// No save schema change, extra copy of the biography, storage enumeration or network.
+interface MemorialIdentity {
+  id: string; seed: string; iso: string; year: number; age: number; netWorth: number;
+  cfg?: unknown; years?: number; actions?: readonly unknown[]; rec?: { rk?: { finalNetWorth?: number | null } };
+}
+function memorialBiographyKey(life: MemorialIdentity): string {
+  return 'epochs.ai.biography.memorial.v1.' + sha256Hex(JSON.stringify([
+    life.id, life.seed, life.iso, life.year, life.age, life.netWorth,
+    life.cfg ?? null, life.years ?? null, life.actions ?? [], life.rec?.rk?.finalNetWorth ?? null,
+  ]));
+}
+export function rememberMemorialBiography(storage: Pick<Storage, 'getItem' | 'setItem'>, life: MemorialIdentity, fields: BiographyFields): void {
+  try {
+    if (readBiography(storage, fields)) storage.setItem(memorialBiographyKey(life), biographyKey(fields));
+  } catch { /* optional local cache */ }
+}
+export function readMemorialBiography(storage: Pick<Storage, 'getItem'>, life: MemorialIdentity): string | null {
+  try {
+    const key = storage.getItem(memorialBiographyKey(life));
+    if (!key || !/^epochs\.ai\.biography\.v1\.[a-f0-9]{64}$/.test(key)) return null;
+    const value = storage.getItem(key);
+    return validText(value) ? value : null;
+  } catch { return null; }
+}
 export type BiographyResult = { kind: 'ok'; text: string } | { kind: 'limited' | 'unavailable' | 'verify' | 'failed' };
 export async function requestBiography(fetcher: typeof fetch, fields: BiographyFields, token: string, signal?: AbortSignal): Promise<BiographyResult> {
   if (!token || token.length > 4096) return { kind: 'verify' };
@@ -76,6 +102,7 @@ export async function requestBiography(fetcher: typeof fetch, fields: BiographyF
     if (response.status === 403) return { kind: 'verify' };
     if (!response.ok) return { kind: 'failed' };
     const data: unknown = await response.json();
+    if (data && typeof data === 'object' && (('degraded' in data && data.degraded === true) || ('status' in data && data.status === 'degraded'))) return { kind: 'unavailable' };
     if (!data || typeof data !== 'object' || !('biography' in data) || !validText(data.biography) || !('cached' in data) || typeof data.cached !== 'boolean') return { kind: 'failed' };
     return { kind: 'ok', text: data.biography };
   } catch { return { kind: 'failed' }; }

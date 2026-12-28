@@ -499,3 +499,5 @@ dialog.rental { box-sizing: border-box; width: min(560px, calc(100vw - 20px)); m
 .ai-biography #ai-biography-result { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-biography #ai-biography-challenge { min-width: 0; max-width: 100%; }
 .ai-biography button { min-height: 44px; }
+.hall-biography { min-height: 44px; margin-top: 10px; max-width: 100%; }
+.hall-biography-text { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }

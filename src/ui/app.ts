@@ -1,6 +1,6 @@
 // Single-page UI (batch 1 layout): home → roll → birth record → play → final moments → death record (+ about).
 // Vanilla TS, no framework. All copy lives in the one translation table src/content/i18n/table.json.
-import { biographyFor, biographyMarkup, mountBiography } from './ai-biography.ts';
+import { biographyFor, biographyMarkup, mountBiography, memorialBiography } from './ai-biography.ts';
 import { applyUpdate, type SwLike } from './update.ts';
 import { APP, NOW_YEAR, ENGINE_VERSION, APP_VERSION, BTC_FUTURE_DAMPENED } from '../config.ts';
 import { loadIndex, preloadDemography, bundle, loadFinance, loadWpp, wppLoaded } from './data.ts';
@@ -423,6 +423,7 @@ const epitaph = { get: (id: string) => cleanEpitaph(pref.get(epitaphKey(APP.stor
 function hall(): void {
   navGen++; // any pending action from home is now stale
   const lives = pastLives();
+  const biographies = lives.map(memorialBiography);
   view(`${header()}
 <section class="hall-page" id="hall"><h1 tabindex="-1" class="serif">${esc(t('hallTitle'))}</h1>
 <p class="small" id="hall-local">${esc(t('hallIntro'))}</p>
@@ -431,13 +432,22 @@ ${lives.length ? `<ol class="hall">${lives.map((l, i) => { const ep = epitaph.ge
   <p class="mono small">${l.year}–${l.at} · ${esc(t('years', { n: l.age }))} · ${esc(money(l.netWorth, l.iso))}</p>
   <p class="epitaph serif${ep ? '' : ' muted'}">${esc(ep || t('hallNoEpitaph'))}</p>
   <label class="block small">${esc(t('epitaphLabel', { n: EPITAPH_MAX }))}<input class="ep-input" maxlength="${EPITAPH_MAX}" value="${esc(ep)}" autocomplete="off"></label>
-  <div class="row"><button class="ghost ep-save">${esc(t('epitaphSave'))}</button><button class="link hall-reopen" data-i="${i}" ${l.cfg ? '' : 'disabled'}>${esc(t('hallReopen'))}</button></div></li>`; }).join('')}</ol>` : `<p class="muted">${esc(t('noPast'))}</p>`}
+  <div class="row"><button class="ghost ep-save">${esc(t('epitaphSave'))}</button><button class="link hall-reopen" data-i="${i}" ${l.cfg ? '' : 'disabled'}>${esc(t('hallReopen'))}</button></div>${biographies[i] ? `<button class="ghost hall-biography" data-i="${i}" aria-expanded="false" aria-controls="hall-bio-${i}">${esc(t('aiBioHallView'))}</button><p class="hall-biography-text small" id="hall-bio-${i}" lang="zh-TW" hidden></p>` : ''}</li>`; }).join('')}</ol>` : `<p class="muted">${esc(t('noPast'))}</p>`}
 <button id="back" class="ghost">${esc(t('back'))}</button></section>`);
   on('#back', intro);
   root.querySelectorAll<HTMLLIElement>('.stone').forEach((li) => {
     const id = li.dataset.id!, out = li.querySelector('.epitaph') as HTMLElement, inp = li.querySelector('.ep-input') as HTMLInputElement;
     li.querySelector('.ep-save')!.addEventListener('click', () => { const c = epitaph.set(id, inp.value); inp.value = c; out.textContent = c || t('hallNoEpitaph'); out.classList.toggle('muted', !c); });
   });
+  root.querySelectorAll<HTMLButtonElement>('.hall-biography').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.i), text = biographies[i];
+    const out = root.querySelector<HTMLElement>('#hall-bio-' + i);
+    if (!out || !text) return;
+    const opening = out.hidden;
+    out.textContent = text; out.hidden = !opening;
+    b.setAttribute('aria-expanded', String(opening));
+    b.textContent = t(opening ? 'aiBioHallHide' : 'aiBioHallView');
+  }));
   root.querySelectorAll<HTMLButtonElement>('.hall-reopen').forEach((b) => b.addEventListener('click', () => { const l = lives[Number(b.dataset.i)]; if (l) void reopen(l); }));
 }
 
@@ -1774,14 +1784,14 @@ async function reopen(l: PastLife): Promise<void> {
     for (let i = 0; i < 200 && !s.death; i++) s = advanceYear(bundle(), s, contentEvents);
     if (!s.death) { showLoadError(t('reopenNA')); return; }
     run = { s, cfg, paceMin, speed: 1, paused: true, acc: 0, yearSec: 1, raf: 0, last: 0, skipping: false };
-    death(false, true, rec);
+    death(false, true, rec, l);
   } catch {
     if (actionCurrent(act)) showLoadError(); // button re-enabled in finally: click again to retry
   } finally { endAction(act); }
 }
 
 // ---------- final moments (E1) + death record (E2) + share (E4)
-function death(withEnding = false, reopened = false, rec?: PastRecord): void {
+function death(withEnding = false, reopened = false, rec?: PastRecord, reopenedLife?: PastLife): void {
   syncWake();
   const r = run!; const s = r.s; const d = s.death!; setMoneyCountry(s.born.iso);
   cancelAnimationFrame(r.raf);
@@ -1793,9 +1803,11 @@ function death(withEnding = false, reopened = false, rec?: PastRecord): void {
   const rk = rec?.rk ?? ranks(me, peers);
   const nPeers = rec ? peersN : peers.length;
   const biography = biographyFor(s, rk.finalNetWorth);
+  let pastLife = reopenedLife;
   if (!reopened) {
     clearSave();
-    addPastLife({ id: s.id, seed: s.seed, iso: s.born.iso, name: `${pn(s.name.full)}（${nameOf(s.born.iso)}）`, year: s.born.year, age: d.age, netWorth: me.finalNetWorth, at: s.born.year + d.age, cfg: r.cfg, years: s.years.length, actions: s.actions.filter((a) => 'age' in a), paceMin: r.paceMin, rec: { rk, peersN: peers.length } });
+    pastLife = { id: s.id, seed: s.seed, iso: s.born.iso, name: `${pn(s.name.full)}（${nameOf(s.born.iso)}）`, year: s.born.year, age: d.age, netWorth: me.finalNetWorth, at: s.born.year + d.age, cfg: r.cfg, years: s.years.length, actions: s.actions.filter((a) => 'age' in a), paceMin: r.paceMin, rec: { rk, peersN: peers.length } };
+    addPastLife(pastLife);
   }
   const estYears = s.years.filter((y) => y.est.length).length;
   const calls = s.events.filter((e) => e.id === 'marginCall').length;
@@ -1881,7 +1893,7 @@ ${lineChart(s.years.map((y) => y.income), { label: t('chartIncome'), color: '#B8
 <div class="row end-row"><button class="cta" id="again">${esc(t('again'))} <span aria-hidden="true">→</span></button><button class="ghost" id="home">${esc(t('home'))}</button></div>
 <div class="sticky-foot"><button class="ghost" id="share-foot">${esc(t('shareOpen'))}</button><button class="cta" id="again-foot">${esc(t('again'))}</button></div>
 </div>`);
-  mountBiography(root, biography);
+  mountBiography(root, biography, pastLife, !reopened);
   // v0.13.0: fill the compare card (WPP data loads in the background; '—' until then)
   const drawCompare = (): void => {
     const w = wppLoaded();
