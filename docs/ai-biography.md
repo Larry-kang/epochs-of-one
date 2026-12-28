@@ -1,49 +1,45 @@
-# AI biography (Issue #56, Phase 2)
+# AI 人物小傳（Issue #56／#58）
 
-The optional death-record card is dark-launched. No external script, request,
-or UI is used by default. Enabling the client requires both
-`VITE_AI_BIOGRAPHY=true` and `VITE_TURNSTILE_SITE_KEY=<public site key>`;
-the production gateway must separately authorize the canonical
-`https://play.larrykang.com` origin, with its own PLAY feature flag.
-Never put the private Turnstile secret or gateway credentials here. Preview/CI
-uses a mock-only public value and intercepts all third-party requests.
+結算頁功能須同時具備 `VITE_AI_BIOGRAPHY=true` 與
+`VITE_TURNSTILE_SITE_KEY=<public site key>` 才能呼叫服務；正式 gateway 另有 PLAY
+開關及 canonical origin `https://play.larrykang.com` 限制。私密 Turnstile secret
+或 gateway 憑證不得放在此專案。Preview／CI 使用 mock-only 公開值並攔截第三方請求。
 
-The card sends only the generated fictional character name, seed, country
-(unsupported ISO maps to OTHER), sex, birth year, death age, completed
-education, relative final wealth quintile (birth-household quintile for
-children without an adult rank), and up to eight grounded game event types.
-Only events present in the simulation are mapped, except longevity derived
-from age >= 85. Graduate is master's; the simulation does not distinguish
-doctorate. Unsupported birth year or death age is not clamped into a false
-historical fact. It never reads journal, epitaph, personal account data,
-or indexes other local storage. The normalized payload is hashed into a
-separate v1 localStorage cache key, without the one-use verification token.
-Storage failures are nonfatal; the current response still displays.
+結算優先讀取該虛構人生的本機快取；即使服務關閉也能重看快取。
+未命中且功能已開放的新結算，背景執行 managed Turnstile；若需要互動驗證，即停止自動嘗試，
+只允許玩家手動重試並操作驗證。逾時、網路錯誤、額度不足、服務暫停／降級皆不阻塞結算、分享或重開，
+不自動重試、不自動查詢 status endpoint。重開歷史結算不自動送出請求。
 
-The UI language is localized in all five supported languages; the gateway
-biography is Traditional Chinese, as indicated before generation. Generated
-text is inserted only via textContent. The card does not change game save,
-RNG, ending or sharing. Verification/network errors and rate limits retain
-the existing death record. The client does not retry or call a status
-endpoint automatically. CSP explicitly allows only the gateway connect
-origin and the Turnstile script/connect/frame origin.
+## 資料邊界與快取
 
-## Verification
+只送引擎生成的虛構姓名、種子、出生國（不符 ISO allowlist 映為 OTHER）、性別、出生年、死亡年齡、
+已完成教育、最終財富相對五分位（未成年無成人排名時使用出生家庭五分位）及最多八個有遊戲證據的事件。
+長壽由年齡 ≥85 推得；其餘必須存在模擬事件。研究所依既有模型映為 master's，不虛構博士學歷。
+不支援的出生年／死亡年齡不強行截斷，不讀日記、墓誌銘、使用者帳戶或遍歷其他 localStorage。
 
-Default build:
+標準化 payload（排除一次性驗證 token）雜湊為 `epochs.ai.biography.v1.<hash>`，沿用既有文字快取。
+追思館另用本機指標，雜湊**確切的人生重播 recipe**（包含種子、選擇、已記錄的排名等），而不是只用種子，
+連到同一個 v1 快取 key；不另存一份小傳、不變更存檔 schema。舊版 v1 快取尚無指標時，重開該匹配的結算頁
+若確認快取存在，才建立指標；追思館不猜測、不為尋找快取重播或發送請求。
+指標無效或快取已刪除就不顯示按鈕。快取不可寫仍可顯示當次成功結果。
+
+五語介面；小傳由 gateway 產生繁體中文，僅以 `textContent` 呈現，不進 Markdown、HTML、分享圖片或重播連結。
+不改引擎、亂數、結算或存檔。CSP 允許既有 gateway／Turnstile origin，以及 Cloudflare Insights script origin，
+不手動注入 beacon；connect-src 不新增 analytics origin。
+
+## 驗證
+
+預設關閉：
 ```sh
 pnpm build
 pnpm exec playwright test tests/e2e/ai-biography.spec.ts
 ```
 
-Opt-in mock build (shell syntax shown for CI/Linux):
+Mock 開啟（CI/Linux shell）：
 ```sh
 VITE_AI_BIOGRAPHY=true VITE_TURNSTILE_SITE_KEY=mock-only-site-key pnpm build
 E2E_AI_BIOGRAPHY=1 pnpm exec playwright test tests/e2e/ai-biography.spec.ts
 ```
 
-The dedicated CI job never calls the real gateway or verification provider.
-After Larry approves Phase 0 deployment, independently validate the real
-canonical origin, hostname restriction, enabled gateway, one-use token,
-and CSP with an explicit test request. Do not enable the production flag
-before that authorization.
+獨立 CI job 不呼叫真實 gateway 或 Turnstile。正式旗標、真實 canonical origin、hostname、一次性 token、CSP
+及額度須由獲 Larry 授權的發布流程獨立驗收；Dot 不啟用正式旗標、不自行部署。

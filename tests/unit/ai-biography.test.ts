@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { biographyFields, biographyEnabled, biographyKey, readBiography, writeBiography, requestBiography } from '../../src/ui/logic/ai-biography.ts';
+import { biographyFields, biographyEnabled, biographyKey, readBiography, writeBiography, requestBiography, rememberMemorialBiography, readMemorialBiography } from '../../src/ui/logic/ai-biography.ts';
 
 const base = {
   seed: 'sample-123', born: { iso: 'TWN', sex: 'F', year: 1950, quintile: 3 },
@@ -39,6 +39,29 @@ describe('biography payload', () => {
     expect(readBiography(storage, a)).toBe('<img src=x>');
     expect(readBiography(storage, b)).toBeNull();
     expect(readBiography({ getItem: () => { throw Error(); } }, a)).toBeNull();
+  });
+  it('maps only the exact past-life recipe to the existing v1 cache; never stores a second copy', () => {
+    const fields = biographyFields(base, 0.85)!;
+    const life = { id: 'same-seed', seed: base.seed, iso: 'TWN', year: 1950, age: 86, netWorth: 123, years: 86, actions: [{ t: 'choice', age: 18, option: 'a' }], rec: { rk: { finalNetWorth: .85 } } };
+    const data = new Map<string, string>();
+    const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
+    expect(readMemorialBiography(storage, life)).toBeNull();
+    rememberMemorialBiography(storage, life, fields);
+    expect(data.size).toBe(0);
+    writeBiography(storage, fields, '<script>literal</script>');
+    rememberMemorialBiography(storage, life, fields);
+    expect(readMemorialBiography(storage, life)).toBe('<script>literal</script>');
+    expect([...data.values()]).toContain(biographyKey(fields));
+    expect(data.size).toBe(2);
+    expect(readMemorialBiography(storage, { ...life, actions: [{ t: 'choice', age: 18, option: 'b' }] })).toBeNull();
+    expect(readMemorialBiography(storage, { ...life, netWorth: 456 })).toBeNull();
+    data.delete(biographyKey(fields));
+    expect(readMemorialBiography(storage, life)).toBeNull();
+    expect(readMemorialBiography({ getItem() { throw Error(); } }, life)).toBeNull();
+  });
+  it('treats a successful HTTP response marked degraded as unavailable, never as a biography', async () => {
+    const fields = biographyFields(base, 0.85)!;
+    await expect(requestBiography(async () => Response.json({ biography: 'fallback', cached: false, degraded: true }), fields, 'token')).resolves.toEqual({ kind: 'unavailable' });
   });
   it('sends exact allowlisted contract and maps errors safely', async () => {
     const fields = biographyFields(base, 0.85)!;
